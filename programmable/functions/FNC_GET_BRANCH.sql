@@ -1,0 +1,32 @@
+CREATE OR REPLACE FUNCTION               fnc_get_branch ( P_TLID IN VARCHAR2)
+    RETURN  OBJ_BRANCH_TAB IS
+    V_TAB OBJ_BRANCH_TAB := OBJ_BRANCH_TAB();
+    N NUMBER := 0;
+    V_BRANCH VARCHAR2(200 CHAR) := '';
+    V_ISBM VARCHAR2(5 CHAR) DEFAULT 'N';
+BEGIN
+    SELECT A.BRANCH_CODE INTO V_BRANCH FROM USERONLINE A WHERE ID = P_TLID AND DELETED = 0;
+    IF V_BRANCH = '110' or V_BRANCH='DL01' THEN
+        FOR VROW IN (
+
+            SELECT ID FROM ts_agency_info WHERE DELETED=0 AND STATUS='A'
+        ) LOOP
+            V_TAB.EXTEND;
+            N := N + 1;
+            V_TAB(N) := OBJ_BRANCH(VROW.ID );
+        END LOOP;
+    ELSE
+         FOR VROW IN (
+           SELECT ID FROM ts_agency_info WHERE DELETED=0 AND STATUS='A' AND CODE=V_BRANCH
+        ) LOOP
+            V_TAB.EXTEND;
+            N := N + 1;
+            V_TAB(N) := OBJ_BRANCH(VROW.ID );
+        END LOOP;
+    END IF;
+    RETURN V_TAB ;
+EXCEPTION
+   WHEN OTHERS THEN
+      RETURN V_TAB ;
+END;
+/

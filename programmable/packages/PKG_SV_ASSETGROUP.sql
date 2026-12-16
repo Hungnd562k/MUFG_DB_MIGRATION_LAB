@@ -1,0 +1,248 @@
+CREATE OR REPLACE PACKAGE                             pkg_sv_assetgroup
+  IS
+-- MODIFICATION HISTORY
+-- Person      Date    Comments
+-- ---------   ------  ------------------------------------------
+   -- Enter package declarations as shown below
+ TYPE TCURSOR IS REF CURSOR ;
+PROCEDURE PRC_GET_ASSETGROUP_ID ( p_return out number) ;
+  PROCEDURE PRC_GET_SECTYPE_BY_ID
+   (
+    P_GROUP_ID in number ,
+    p_cursor out TCURSOR
+   );
+
+
+    PROCEDURE PRC_GET_ASSETGROUP_BY_ID
+   (
+    P_GROUP_ID in number ,
+    p_cursor out TCURSOR
+   );
+
+
+  PROCEDURE PRC_GET_ALL_SECTYPE (   p_id in number ,p_cursor out TCURSOR );
+
+  PROCEDURE prc_assetgroup_insert
+    ( p_id in number ,
+      p_group_code IN varchar2 ,
+      p_group_name IN   varchar2,
+      p_notes in varchar2,
+      P_CREATED_BY in varchar2,
+      p_return out number
+      );
+
+   PROCEDURE PRC_ASSETGROUP_DETAIL_INSERT
+    (
+
+      p_group_ID IN NUMBER ,
+      P_sectype IN   varchar2,
+      P_CREATED_BY in varchar2,
+      p_return out number
+      );
+
+      PROCEDURE PRC_ASSETGROUP_DETAIL_DELETE
+    (
+
+      p_group_ID IN NUMBER ,
+      P_sectype IN   varchar2 ,
+      p_return out number
+      );
+
+     PROCEDURE PRC_ASSETGROUP_update
+    (
+      p_id in number,
+      p_group_code IN varchar2 ,
+      p_group_name IN   varchar2,
+      p_notes in varchar2,
+      P_CREATED_BY in varchar2,
+      p_return out number
+      );
+    PROCEDURE PRC_ASSETGROUP_DELETE
+    (
+      p_id in number ,
+      P_MODIFIED_BY in varchar2,
+      p_return out number
+      );
+
+END;
+/
+
+CREATE OR REPLACE PACKAGE BODY                             pkg_sv_assetgroup
+IS
+
+-- MODIFICATION HISTORY
+-- PERSON      DATE    COMMENTS
+-- ---------   ------  ------------------------------------------
+   -- ENTER PROCEDURE, FUNCTION BODIES AS SHOWN BELOW
+   PROCEDURE PRC_GET_ASSETGROUP_ID ( P_RETURN OUT NUMBER)
+   IS
+   BEGIN
+    SELECT SEQ_SV_ASSET_GROUP.NEXTVAL  INTO P_RETURN  FROM DUAL ;
+   EXCEPTION
+      WHEN OTHERS THEN
+      P_RETURN :=-999;
+   END;
+
+   PROCEDURE PRC_GET_SECTYPE_BY_ID
+   (
+    P_GROUP_ID IN NUMBER ,
+    P_CURSOR OUT TCURSOR
+   )
+   IS
+   BEGIN
+   OPEN P_CURSOR FOR
+    SELECT '' TICK__, A.sectype ,B.vn_cdcontent AS TYPENAME FROM SV_ASSET_GROUP_DETAIL A JOIN ALLCODE B  ON A.sectype=B.cdval
+     and  b.CDTYPE  = 'SECURITIES' and  b.cdname ='TYPECLD'    WHERE A.GROUP_ID = P_GROUP_ID;
+   EXCEPTION
+      WHEN OTHERS THEN
+     PKG_LOG.LOGMSG('PRC_GET_SECTYPE_BY_ID TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE) ;
+   END;
+
+   PROCEDURE PRC_GET_ASSETGROUP_BY_ID
+   (
+    P_GROUP_ID in number ,
+    p_cursor out TCURSOR
+   ) IS
+   BEGIN
+   OPEN P_CURSOR FOR
+    SELECT * FROM SV_ASSET_GROUP A WHERE A.id = P_GROUP_ID;
+   EXCEPTION
+      WHEN OTHERS THEN
+     PKG_LOG.LOGMSG('PRC_GET_ASSETGROUP_BY_ID TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE) ;
+   END;
+
+   PROCEDURE PRC_GET_ALL_SECTYPE (   P_ID IN NUMBER ,P_CURSOR OUT TCURSOR )
+   IS
+    V_ID VARCHAR2(20);
+   BEGIN
+       IF NVL(P_ID,0)<> 0 THEN
+        V_ID:=P_ID;
+       ELSE
+        V_ID := '%%';
+       END IF;
+       OPEN P_CURSOR FOR
+        SELECT '' TICK__,cdval SECTYPE, vn_cdcontent as typename FROM allcode  WHERE CDTYPE  = 'SECURITIES' and cdname ='TYPECLD' and
+         cdval NOT IN (SELECT sectype FROM SV_ASSET_GROUP_DETAIL  WHERE  GROUP_ID LIKE V_ID);
+   EXCEPTION
+      WHEN OTHERS THEN
+     PKG_LOG.LOGMSG('PRC_GET_ALL_SECTYPE TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE) ;
+   END;
+
+   PROCEDURE PRC_ASSETGROUP_INSERT
+    (
+      P_ID IN NUMBER ,
+      P_GROUP_CODE IN VARCHAR2 ,
+      P_GROUP_NAME IN   VARCHAR2,
+      P_NOTES IN VARCHAR2,
+      P_CREATED_BY IN VARCHAR2,
+      P_RETURN OUT NUMBER
+      )
+    IS
+     V_COUNT NUMBER ;
+   BEGIN
+   P_RETURN := 0;
+       SELECT COUNT(1) INTO V_COUNT FROM SV_ASSET_GROUP A WHERE  UPPER( A.GROUP_CODE) =UPPER( P_GROUP_CODE)  AND DELETED = 0 ;
+       IF V_COUNT >0 THEN
+         P_RETURN:= -170012;
+         RETURN;
+       END IF;
+        INSERT INTO SV_ASSET_GROUP (ID, GROUP_CODE, GROUP_NAME, NOTES, DELETED ,CREATE_BY ,CREATE_DATE  )
+        VALUES ( P_ID,P_GROUP_CODE ,P_GROUP_NAME,P_NOTES,0,P_CREATED_BY,F_BUSDATE );
+   EXCEPTION
+      WHEN OTHERS THEN
+          P_RETURN:= -1;
+          PKG_LOG.LOGMSG('PRC_ASSETGROUP_INSERT TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE) ;
+   END;
+
+   PROCEDURE PRC_ASSETGROUP_DETAIL_INSERT
+    (
+
+      P_GROUP_ID IN NUMBER ,
+      P_sectype IN   VARCHAR2,
+      P_CREATED_BY IN VARCHAR2,
+      P_RETURN OUT NUMBER
+      )
+    IS
+     V_COUNT NUMBER ;
+   BEGIN
+   P_RETURN := 0;
+       SELECT COUNT(1) INTO V_COUNT FROM SV_ASSET_GROUP_DETAIL A WHERE UPPER( A.sectype) =UPPER( P_sectype)    AND  A.GROUP_ID = P_GROUP_ID   ;
+       IF V_COUNT >0 THEN
+         P_RETURN:= -170013;
+          RETURN;
+       END IF;
+        INSERT INTO SV_ASSET_GROUP_DETAIL  (ID, GROUP_ID, sectype,  CREATE_BY ,CREATE_DATE  )
+        VALUES ( SEQ_SV_ASSET_GROUP_DETAIL.NEXTVAL,P_GROUP_ID ,P_sectype , P_CREATED_BY,F_BUSDATE );
+   EXCEPTION
+      WHEN OTHERS THEN
+          P_RETURN:= -1;
+          PKG_LOG.LOGMSG('PRC_ASSETGROUP_DETAIL_INSERT TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE) ;
+   END;
+
+   PROCEDURE PRC_ASSETGROUP_DETAIL_DELETE
+    (
+
+      P_GROUP_ID IN NUMBER ,
+      P_sectype IN   VARCHAR2 ,
+      P_RETURN OUT NUMBER
+      )
+    IS
+     V_COUNT NUMBER ;
+   BEGIN
+   P_RETURN := 0;
+        DELETE SV_ASSET_GROUP_DETAIL WHERE GROUP_ID =P_GROUP_ID AND UPPER(  sectype ) = UPPER( P_sectype );
+   EXCEPTION
+      WHEN OTHERS THEN
+          P_RETURN:= -1;
+          PKG_LOG.LOGMSG('PRC_ASSETGROUP_DETAIL_DELETE TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE) ;
+   END;
+
+
+    PROCEDURE PRC_ASSETGROUP_UPDATE
+    (
+      P_ID IN NUMBER,
+      P_GROUP_CODE IN VARCHAR2 ,
+      P_GROUP_NAME IN   VARCHAR2,
+      P_NOTES IN VARCHAR2,
+      P_CREATED_BY IN VARCHAR2,
+      P_RETURN OUT NUMBER
+      )
+    IS
+     V_COUNT NUMBER ;
+   BEGIN
+   P_RETURN := 0;
+       SELECT COUNT(1) INTO V_COUNT FROM SV_ASSET_GROUP A WHERE  UPPER( A.GROUP_CODE) =UPPER( P_GROUP_CODE) AND  ID <> P_ID AND DELETED = 0 ;
+       IF V_COUNT >0 THEN
+         P_RETURN:= -170012;
+          RETURN;
+       END IF;
+       UPDATE SV_ASSET_GROUP SET GROUP_CODE = P_GROUP_CODE, GROUP_NAME=P_GROUP_NAME ,
+       NOTES = P_NOTES,MODIFIED_BY  = P_CREATED_BY ,MODIFIED_DATE = F_BUSDATE WHERE ID  = P_ID;
+
+   EXCEPTION
+      WHEN OTHERS THEN
+          P_RETURN:= -1;
+          PKG_LOG.LOGMSG('PRC_ASSETGROUP_UPDATE TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE) ;
+   END;
+
+    PROCEDURE PRC_ASSETGROUP_DELETE
+    (
+      P_ID IN NUMBER ,
+      P_MODIFIED_BY IN VARCHAR2,
+      P_RETURN OUT NUMBER
+      )
+    IS
+
+   BEGIN
+   P_RETURN := 0;
+
+       UPDATE SV_ASSET_GROUP SET DELETED =  1, MODIFIED_BY  = P_MODIFIED_BY ,MODIFIED_DATE = F_BUSDATE WHERE ID  = P_ID;
+       DELETE SV_ASSET_GROUP_DETAIL WHERE GROUP_ID = P_ID;
+   EXCEPTION
+      WHEN OTHERS THEN
+          P_RETURN:= -1;
+          PKG_LOG.LOGMSG('PRC_ASSETGROUP_DELETE TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE) ;
+   END;
+   -- ENTER FURTHER CODE BELOW AS SPECIFIED IN THE PACKAGE SPEC.
+END;
+/

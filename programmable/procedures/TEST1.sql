@@ -1,0 +1,15 @@
+CREATE OR REPLACE PROCEDURE                             test1
+    (
+        PV_REFCURSOR IN OUT PKG_REPORT.REF_CURSOR
+
+
+    )
+   IS
+
+BEGIN
+ OPEN PV_REFCURSOR FOR SELECT SYSDATE FROM dual;
+EXCEPTION
+    WHEN others THEN
+     RAISE;
+END; -- Procedure
+/

@@ -1,0 +1,53 @@
+CREATE OR REPLACE PACKAGE                             pkg_api_message_batch
+  IS
+  PROCEDURE PROC_API_RE_GET_FTNUMBER
+ (
+   P_RETURN OUT NUMBER
+ );
+
+END;
+/
+
+CREATE OR REPLACE PACKAGE BODY                             pkg_api_message_batch
+IS
+ PROCEDURE PROC_API_RE_GET_FTNUMBER
+ (
+   P_RETURN OUT NUMBER
+ )
+ IS
+ BEGIN
+ P_RETURN := 0;
+
+ FOR VC IN (
+     SELECT a.JSON_REVCONTENT.referenceNumber AS referenceNumber,a.JSON_REVCONTENT.transactionId  AS transactionId,
+     B.TRANSNUM
+      FROM API_MESSAGES_EXT  a
+     INNER JOIN TLLOGBANKOUT B ON a.JSON_REVCONTENT.referenceNumber = B.TRANSNUM
+     WHERE B.CHAR30 IS NULL
+ )
+ LOOP
+    UPDATE TLLOGBANKOUT A SET A.CHAR30 = VC.transactionId   WHERE A.TRANSNUM = VC.TRANSNUM;
+ END LOOP;
+
+  FOR VC IN (
+     SELECT a.JSON_REVCONTENT.referenceNumber AS referenceNumber,a.JSON_REVCONTENT.transactionId  AS transactionId,
+     B.TRANSNUM
+      FROM API_MESSAGES   a
+     INNER JOIN TLLOGBANKOUT B ON a.JSON_REVCONTENT.referenceNumber = B.TRANSNUM
+     WHERE B.CHAR30 IS NULL
+ )
+ LOOP
+    UPDATE TLLOGBANKOUT A SET A.CHAR30 = VC.transactionId   WHERE A.TRANSNUM = VC.TRANSNUM;
+ END LOOP;
+
+
+ EXCEPTION
+    WHEN OTHERS THEN
+     P_RETURN := -1;
+     PKG_LOG.LOGMSG(' TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE) ;
+     RAISE;
+ END;
+
+
+END;
+/

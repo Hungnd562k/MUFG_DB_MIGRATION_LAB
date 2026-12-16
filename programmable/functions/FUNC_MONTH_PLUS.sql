@@ -1,0 +1,40 @@
+CREATE OR REPLACE FUNCTION               func_month_plus
+
+  (
+
+    P_FROM_DATE IN DATE,
+    P_TO_DATE IN DATE
+  )
+  RETURN NUMBER
+IS
+V_NEW_DATE DATE;
+V_NGAY VARCHAR(2);
+V_COUNT NUMBER:=0;
+V_RESULT NUMBER:=0;
+BEGIN
+
+   IF P_TO_DATE<=P_FROM_DATE  THEN
+     RETURN null;
+   END IF;
+
+   V_COUNT:=1;
+    while (V_COUNT<100)
+    LOOP
+        SELECT func_add_month(P_FROM_DATE, V_COUNT,'M') INTO  V_NEW_DATE FROM DUAL;
+        IF (ABS(V_NEW_DATE-P_TO_DATE)<=15) THEN
+            V_RESULT:=V_COUNT;
+            RETURN V_RESULT;
+        END IF;
+        V_COUNT:=V_COUNT+1;
+    END LOOP;
+
+RETURN null;
+
+EXCEPTION
+
+   WHEN OTHERS THEN
+
+      RETURN null;
+
+END;
+/

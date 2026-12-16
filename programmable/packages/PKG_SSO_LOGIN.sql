@@ -1,0 +1,393 @@
+CREATE OR REPLACE PACKAGE PKG_SSO_LOGIN
+  IS
+--
+-- To modify this template, edit file PKGSPEC.TXT in TEMPLATE
+-- directory of SQL Navigator
+--
+-- Purpose: Briefly explain the functionality of the package
+--
+-- MODIFICATION HISTORY
+-- Person      Date    Comments
+-- ---------   ------  ------------------------------------------
+   -- Enter package declarations as shown below
+
+   PROCEDURE PKG_CHECK_OR_CREATE_USER
+    (
+      IN_CIF         IN VARCHAR2 ,
+      IN_USERID      IN VARCHAR2 ,
+      IN_MBACTIVE    IN VARCHAR2 ,
+      IN_MBSTATUS    IN VARCHAR2 ,
+      IN_STATUS      IN VARCHAR2 ,
+      IN_USERROLE    IN VARCHAR2 ,
+      IN_USERLOCALE  IN VARCHAR2 ,
+      IN_USERTYPE    IN VARCHAR2  ,
+      IN_EXPIREDATE  IN VARCHAR2  ,
+      OUT_RETURN     OUT NUMBER
+    );
+
+    PROCEDURE PROC_GET_MENU_FUNC_ALLOW
+    (
+     P_USERNAME             IN USERONLINE.USERNAME % TYPE,
+     P_PASSWORD          IN VARCHAR2,  --optional
+     P_IDCARDNO          IN VARCHAR2,  --optional
+     P_IPS               IN VARCHAR2,  --optional
+     p_USERTYPE          IN VARCHAR2 , --C:Customer, S: securities
+     P_CURSOR            OUT PKG_REPORT.REF_CURSOR,
+     P_CURSOR_PERMISTION OUT PKG_REPORT.REF_CURSOR
+    );
+
+
+   PROCEDURE PKG_CHECK_OR_CREATE_USER_LDAP
+   (
+    IN_USERNAME     IN VARCHAR2,
+    IN_FULLNAME     IN VARCHAR2,
+    IN_MANV         IN VARCHAR2,
+    IN_EMAIL        IN VARCHAR2,
+    IN_CHUCDANH     IN VARCHAR2,
+    IN_TLTYPE       IN VARCHAR2,
+    OUT_RETURN OUT NUMBER,
+    OUT_RETURN_MESSAGE OUT varchar2
+    );
+
+    PROCEDURE PROC_UPDATE_OR_CREATE_USER_SESSION(
+        P_SESSIONID IN VARCHAR,
+        P_USERID IN NUMBER,
+        P_DEVICEID IN VARCHAR2,
+        P_LASTLOGINTIME IN varchar,
+        P_USER_AGENT IN VARCHAR2,
+        P_IPADDRESS IN VARCHAR2,
+        P_TOKEN IN VARCHAR2,
+        P_RETURN OUT NUMBER
+    );
+
+    PROCEDURE PROC_KILL_USER_SESSION(
+        P_USERID IN NUMBER,
+        P_DEVICEID IN VARCHAR2,
+        P_LASTLOGINTIME IN DATE,
+        P_USER_AGENT IN VARCHAR2,
+        P_IPADDRESS IN VARCHAR2,
+        P_RETURN OUT NUMBER
+    );
+
+    PROCEDURE PROC_GET_BLACK_LIST_TOKEN(
+        P_USERID IN NUMBER,
+        P_CURSOR OUT PKG_COMMON.TCURSOR
+    );
+END;
+/
+
+CREATE OR REPLACE PACKAGE BODY pkg_sso_login
+IS
+
+-- MODIFICATION HISTORY
+-- Person      Date    Comments
+-- ---------   ------  Khoi tao user Online khi dang nhap qua SSO
+
+
+   PROCEDURE PKG_CHECK_OR_CREATE_USER
+    (
+      IN_CIF         IN VARCHAR2 ,
+      IN_USERID      IN VARCHAR2 ,
+      IN_MBACTIVE    IN VARCHAR2 ,
+      IN_MBSTATUS    IN VARCHAR2 ,
+      IN_STATUS      IN VARCHAR2 ,
+      IN_USERROLE    IN VARCHAR2 ,
+      IN_USERLOCALE  IN VARCHAR2 ,
+      IN_USERTYPE    IN VARCHAR2  ,
+      IN_EXPIREDATE  IN VARCHAR2  ,
+      OUT_RETURN     OUT NUMBER
+    )
+    IS
+        V_COUNT          NUMBER :=0 ;
+        V_USERNAME       VARCHAR2(50);
+        V_IS_ACTIVE      NUMBER :=0 ;
+        V_DESCRIPTION    VARCHAR2(200);
+        V_SPLIT          VARCHAR2(5) :='|';
+        V_USERTYPE       VARCHAR2(5);
+        V_BUSDATE DATE:= F_BUSDATE();
+        V_USERID          NUMBER :=0 ;
+        V_BRID            VARCHAR2(5):='9999';
+        V_OUT_INSERT_EMAIL NUMBER :=0 ;
+   BEGIN
+       /* 06    CUSTOMER DIRECT
+        03    SPECIAL SECURITIES*/
+        OUT_RETURN:=0;
+        V_USERNAME:= UPPER(TRIM(IN_USERID));
+
+        PKG_LOG.LOGMSG('PKG_CHECK_OR_CREATE_USER :' ||IN_USERTYPE ||'|'||IN_CIF ||'|'||IN_USERID||'|'||IN_MBACTIVE);
+        SELECT COUNT(1) INTO  V_COUNT FROM  USERONLINE WHERE UPPER(USERNAME) = V_USERNAME   AND DELETED=0;
+
+        IF(V_COUNT =0 ) THEN
+            V_USERID:= SEQ_TLPROFILES.NEXTVAL;
+            V_IS_ACTIVE:= IN_MBACTIVE;
+            IF(IN_MBACTIVE ='0') THEN
+             V_IS_ACTIVE:=0;
+            END IF;
+
+            V_DESCRIPTION:= IN_MBACTIVE || V_SPLIT ||  IN_MBSTATUS || V_SPLIT || IN_STATUS  || V_SPLIT||  IN_USERROLE  || V_SPLIT || IN_USERLOCALE  || V_SPLIT ||IN_USERTYPE ;
+            INSERT INTO USERONLINE(ID,USERNAME ,ACTYPE,DELETED,IS_ACTIVE,CREATEBY,CREATEDATE,CIFNO,EXPIREDATE,LASTLOGIN
+            ,DESCRIPTION ,STATUS ,ISSUERTYPE,changepass,first_time, USER_TYPE)
+            VALUES (V_USERID,V_USERNAME,IN_USERTYPE,0, V_IS_ACTIVE,'FOAPI',V_BUSDATE,IN_CIF,IN_EXPIREDATE,
+            TO_CHAR(SYSDATE,'YYYYMMDD HH24:MI:SS'),V_DESCRIPTION ,'A' ,'C','Y',0, '02');
+            --GUI EMAIL CHO CAN BO NV
+            PKG_TS_EMAIL_CUSTOMER.PRC_MAKE_EMAIL_THONG_BAO_PHAN_QUYEN(V_USERNAME,IN_USERROLE,V_OUT_INSERT_EMAIL);
+
+            INSERT INTO TS_USERONLINE_TRAN (TRANID,TXDATE,TXSTATUS,FLAG,TXDESC ,USERID,USERNAME, PASSWORD, ACTYPE, DELETED ,IS_ACTIVE,STAFF_CODE ,STAFF_NAME,
+                    POSITION ,BRANCH_CODE,  CHANGEPASS  ,BRID , CREATEBY, CREATEDATE,  issuertype,status, USER_TYPE )
+            VALUES(TO_CHAR(SYSDATE,'YYYYDDMM') || SEQ_TS_USERONLINE_TRAN.NEXTVAL,V_BUSDATE,'A','N','THEM MOI USERONLINE TU SSO ',
+                    V_USERID, V_USERNAME,'','13',0,1,'006114',V_USERNAME,'KH',V_BRID,'N','11','FOAPI' ,V_BUSDATE,'Y','A', '02');
+
+            FOR VC IN
+            (
+            	SELECT a.AFACCTNO FROM AFMAST a WHERE a.CIFNO = IN_CIF AND a.STATUS = 2 AND A.DELETED = 0
+            )
+            LOOP
+		       INSERT INTO USER_AFMAST(USERNAME, AFACCTNO, STATUS, DELETED)
+				VALUES (V_USERNAME, VC.AFACCTNO, 'A', 0);
+		    END LOOP;
+
+        ELSE
+            UPDATE USERONLINE SET LASTLOGIN = TO_CHAR(SYSDATE,'YYYYMMDD HH24:MI:SS'), FIRST_TIME = 0 WHERE UPPER(USERNAME) = UPPER(TRIM(V_USERNAME)) AND DELETED =0;
+            V_COUNT:=0;
+        END IF;
+
+   EXCEPTION WHEN OTHERS THEN
+        OUT_RETURN := -1; --RETURN NULL NEU CO LOI XAY RA
+        PKG_LOG.LOGMSG('PKG_CHECK_OR_CREATE_USER TRACE:' || SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE, 0, 500) || ' CODE:' || SQLCODE || ' SQLERRM:' || SUBSTR(SQLERRM, 1, 500));
+        ROLLBACK;
+        RAISE;
+   END;
+   -- Enter further code below as specified in the Package spec.
+
+   PROCEDURE PROC_GET_MENU_FUNC_ALLOW
+    (
+        P_USERNAME             IN USERONLINE.USERNAME % TYPE,
+        P_PASSWORD          IN VARCHAR2,  --optional
+        P_IDCARDNO          IN VARCHAR2,  --optional
+        P_IPS               IN VARCHAR2,  --optional
+        p_USERTYPE          IN VARCHAR2 , --C:Customer, S: securities
+        P_CURSOR            OUT PKG_REPORT.REF_CURSOR,
+        P_CURSOR_PERMISTION OUT PKG_REPORT.REF_CURSOR
+    )
+    IS
+    V_IP VARCHAR(50):='';
+    V_WHITELISTIP VARCHAR2(4000):='';
+    V_CODE NUMBER:= 0;
+    V_I NUMBER:=0;
+    V_ISSUERTYPE VARCHAR2(1) := 'N';
+    V_COUNT NUMBER;
+    V_NUMBER_LOGIN NUMBER := 5;
+    V_LOCKED VARCHAR2(5);
+    V_USER_ID NUMBER;
+    --
+    V_CIFNO NUMBER := 0;
+    V_CIFTYPE VARCHAR2(10) := '';
+    V_ACTYPE VARCHAR2(10) := '';
+
+    V_STAFF_NAME VARCHAR2(250) := '';
+    V_USERTYPE USERONLINE.USER_TYPE%TYPE;
+    --
+    BEGIN
+            PKG_LOG.LOGMSG('P_USERNAME: ' || P_USERNAME || ', P_PASSWORD: ' || P_PASSWORD);
+
+            SELECT COUNT(1) INTO V_COUNT FROM USERONLINE WHERE UPPER(TRIM(USERNAME)) = UPPER(TRIM(P_USERNAME)) AND DELETED = 0 AND STATUS = 'A';
+
+            IF V_COUNT > 0 THEN
+                 SELECT U.ISSUERTYPE, U.LOCKED, U.ID, U.USER_TYPE INTO V_ISSUERTYPE, V_LOCKED, V_USER_ID, V_USERTYPE FROM USERONLINE U WHERE UPPER(TRIM(U.USERNAME)) = UPPER(TRIM(P_USERNAME))
+                  AND U.DELETED = 0 AND U.STATUS = 'A';
+                 -- DANH CHO KHACH HANG LOGIN TU SSO
+                 IF V_USERTYPE = '02' AND V_LOCKED = 'N' THEN
+                   --CODE : 0 CORRECT CODE: 1 INCORRECT
+                    OPEN P_CURSOR FOR SELECT A.USERNAME, A.PASSWORD, A.ACTYPE, A.FIRMNO, A.DELETED, A.TOKENID,
+                                   A.IS_ACTIVE, A.ID, A.STAFF_CODE, A.STAFF_NAME, A.POSITION,
+                                   A.BRANCH_CODE, A.AREA_CODE, A.PHONE, A.EMAIL, A.FAX,
+                                   A.ACCOUNT_PAYMENT, A.IDTYPE, A.IDCODE, A.TAX_CODE, A.STATUS,
+                                   A.CREATEBY, A.CREATEDATE, A.MODIFIEDBY, A.MODIFIEDDATE,
+                                   A.BANKCODE, A.BRANCH_BANK, A.DEPARTMENT, A.APPROVEBY,
+                                   A.APPROVEDATE, A.REJECTBY, A.REJECTDATE, A.CHANGEPASS,
+                                   A.BROKERFEEID, A.MONTH_REVENUE, A.BROKER_MAN, A.BROKER_AUTH,
+                                   TO_CHAR(A.BRID) AS BRANCHID, A.COREBANK_USERNAME, A.COREBANK_CLIENTNAME, A.ISSUERTYPE,
+                                   A.CIFNO, A.LOGINFAIL, A.LOCKED, A.LOCKED_TIME, A.LOCKED_DESC,
+                                 A.ISBM,TS.id AS BRID,V_CODE CODEIP, TS.NAME AS BRANCH_CODE_NAME, a.first_time, a.USER_TYPE  FROM USERONLINE A
+                    LEFT JOIN TS_AGENCY_INFO TS ON TS.CODE = A.BRANCH_CODE
+                    WHERE  UPPER(TRIM(A.USERNAME)) = UPPER(TRIM(P_USERNAME)) AND A.DELETED = 0 AND A.STATUS = 'A';
+
+
+                    OPEN P_CURSOR_PERMISTION FOR   SELECT DISTINCT a.id, a.fun_code, a.href, a.fun_name, a.fun_type FROM ts_functions a
+                        JOIN ts_group_function b ON a.id = b.id_function AND b.deleted = 0
+                        JOIN ts_group_user c ON c.ID_GROUP = b.id_group AND c.deleted =0 AND c.ID_USER = V_USER_ID
+                        WHERE a.deleted = 0  ;
+
+                 --ctck
+                 ELSIF V_ISSUERTYPE = 'S' THEN
+
+                    --check pass dành cho user ctck
+                      OPEN P_CURSOR FOR SELECT A.USERNAME, A.PASSWORD, A.ACTYPE, A.FIRMNO, A.DELETED, A.TOKENID,
+                                   A.IS_ACTIVE, A.ID, A.STAFF_CODE, A.STAFF_NAME, A.POSITION,
+                                   A.BRANCH_CODE, A.AREA_CODE, A.PHONE, A.EMAIL, A.FAX,
+                                   A.ACCOUNT_PAYMENT, A.IDTYPE, A.IDCODE, A.TAX_CODE, A.STATUS,
+                                   A.CREATEBY, A.CREATEDATE, A.MODIFIEDBY, A.MODIFIEDDATE,
+                                   A.BANKCODE, A.BRANCH_BANK, A.DEPARTMENT, A.APPROVEBY,
+                                   A.APPROVEDATE, A.REJECTBY, A.REJECTDATE, A.CHANGEPASS,
+                                   A.BROKERFEEID, A.MONTH_REVENUE, A.BROKER_MAN, A.BROKER_AUTH,
+                                   TO_CHAR(A.BRID) AS BRANCHID, A.COREBANK_USERNAME, A.COREBANK_CLIENTNAME, A.ISSUERTYPE,
+                                   A.CIFNO, A.LOGINFAIL, A.LOCKED, A.LOCKED_TIME, A.LOCKED_DESC,
+                                 A.ISBM,TS.id AS BRID,V_CODE CODEIP, TS.NAME AS BRANCH_CODE_NAME , a.first_time, a.USER_TYPE FROM USERONLINE A
+                    LEFT JOIN TS_AGENCY_INFO TS ON TS.CODE = A.BRANCH_CODE
+                    WHERE  UPPER(TRIM(A.USERNAME)) = UPPER(TRIM(P_USERNAME)) AND A.DELETED = 0 AND A.STATUS = 'A';
+
+                    --LAY QUYEN CUA USER LOGIN
+                    OPEN P_CURSOR_PERMISTION FOR   SELECT DISTINCT a.id, a.fun_code, a.href, a.fun_name, a.fun_type FROM ts_functions a
+                        JOIN ts_group_function b ON a.id = b.id_function AND b.deleted = 0
+                        JOIN ts_group_user c ON c.ID_GROUP = b.id_group AND c.deleted =0 AND c.ID_USER = V_USER_ID
+                        WHERE a.deleted = 0  ;
+
+                 ELSIF V_ISSUERTYPE = 'A' THEN --TK FIX DE PHAN QUYEN KO CHECK GI
+
+                    OPEN P_CURSOR_PERMISTION FOR SELECT B.ID ,LEVEL, B.FUN_CODE  ,B.PRID ,UPPER( B.HREF) AS HREF, B.APP_CODE, B.FUN_TYPE, B.FUN_NAME_EN,
+                        CASE LEVEL WHEN 1 THEN (LPAD('',(LEVEL-1)) ||FUN_NAME)   ELSE (LPAD('',(LEVEL+3)) ||FUN_NAME)   END AS FUN_NAME
+                    FROM  TS_FUNCTIONS B WHERE B.DELETED =0 AND B.OWN_FUC IS NULL AND B.ID IN (1,16,17,3,8)  START WITH NVL(PRID,0) = -1 CONNECT BY PRIOR ID = NVL(PRID,0) ORDER BY B.ID ;
+
+                 END IF;
+
+            ELSE
+               RETURN;
+            END IF;
+
+        COMMIT;
+   EXCEPTION WHEN OTHERS THEN
+        RAISE;
+        ROLLBACK;
+   END;
+
+  PROCEDURE PKG_CHECK_OR_CREATE_USER_LDAP
+   (
+    IN_USERNAME     IN VARCHAR2,
+    IN_FULLNAME     IN VARCHAR2,
+    IN_MANV         IN VARCHAR2,
+    IN_EMAIL        IN VARCHAR2,
+    IN_CHUCDANH     IN VARCHAR2,
+    IN_TLTYPE       IN VARCHAR2,
+    OUT_RETURN OUT NUMBER,
+    OUT_RETURN_MESSAGE OUT varchar2
+   )
+   IS
+    V_EXISTS        NUMBER :=0;
+    V_DESCRIPTION   VARCHAR2(120);
+    V_TLNAME        VARCHAR2(20);
+    V_BRANCHID      VARCHAR2(10);
+    V_TLTYPE        VARCHAR2(50);
+    V_COUNT         NUMBER := 0;
+   BEGIN
+        pkg_log.logmsg('PKG_CHECK_OR_CREATE_USER_LDAP TRACE: IN_USERNAME: ' || IN_USERNAME
+        || ', IN_FULLNAME: ' || IN_FULLNAME
+        || ', IN_MANV: ' || IN_MANV
+        || ', IN_EMAIL: ' || IN_EMAIL
+        || ', IN_CHUCDANH: ' || IN_CHUCDANH
+        || ', IN_TLTYPE: ' || IN_TLTYPE);
+    OUT_RETURN:=0;
+    V_DESCRIPTION:= IN_MANV || '|' ||IN_CHUCDANH;
+
+        SELECT COUNT(1) INTO  V_EXISTS FROM TLPROFILES WHERE  (UPPER(ACTIVE_DIRECTORY_NAME) = UPPER(IN_USERNAME)  OR UPPER(ACTIVE_DIRECTORY_EMAIL) = UPPER(IN_USERNAME) ) AND DELETED =0;
+
+        IF(V_EXISTS =0) THEN
+            V_BRANCHID:= PKG_COMMON.C_BRID_DEFAULT;
+            V_TLNAME:= TO_CHAR(SYSDATE,'yyyyMMddHH24MISS');
+            INSERT INTO  TLPROFILES (TLID,TLNAME,TLFULLNAME,TLLEV,BRID,TLSTATUS,STAFFID ,CIFNUMBER,DELETED,CREATED_BY,CREATED_DATE,
+                ACTIVE_DIRECTORY_NAME ,COREBANK_USERNAME,COREBANK_CLIENTNAME,DESCRIPTION ,ACTIVE_DIRECTORY_EMAIL  )
+            VALUES(SEQ_TLPROFILES.NEXTVAL,V_TLNAME, IN_FULLNAME,0,V_BRANCHID,'A',0,0,0,0,SYSDATE,UPPER(IN_USERNAME) ,'DSBUSR','DSBUSR',V_DESCRIPTION,IN_EMAIL);
+
+            OUT_RETURN := -6;
+            OUT_RETURN_MESSAGE := 'User chưa được phân quyền, vui lòng liên hệ quản trị viên';
+        ELSE
+            BEGIN
+                SELECT t.tltype INTO V_TLTYPE FROM tlprofiles t WHERE (UPPER(T.ACTIVE_DIRECTORY_NAME) = UPPER(IN_USERNAME)  OR UPPER(T.ACTIVE_DIRECTORY_EMAIL) = UPPER(IN_USERNAME)) AND tltype = IN_TLTYPE AND TLSTATUS = 'A' AND DELETED =0;
+                OUT_RETURN := 0;
+                OUT_RETURN_MESSAGE := 'Oke';
+
+                UPDATE  TLPROFILES SET  LASTLOGIN = TO_CHAR(SYSDATE,'YYYY/MM/DD HH24:MI:SS') , LOGINSTS ='Y' WHERE ( UPPER(ACTIVE_DIRECTORY_NAME) = UPPER(IN_USERNAME) OR  UPPER(ACTIVE_DIRECTORY_EMAIL) = UPPER(IN_USERNAME)) AND tltype = IN_TLTYPE AND DELETED =0;
+            EXCEPTION WHEN no_data_found THEN
+                OUT_RETURN := -7;
+                OUT_RETURN_MESSAGE := 'Loại tài khoản không hợp lệ';
+            END;
+        END IF;
+
+  EXCEPTION WHEN OTHERS THEN
+        OUT_RETURN := -1; --RETURN NULL NEU CO LOI XAY RA
+        OUT_RETURN_MESSAGE := 'Lỗi không xác định';
+        PKG_LOG.LOGMSG('PKG_CHECK_OR_CREATE_USER_LDAP TRACE:' || SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE, 0, 500) || ' CODE:' || SQLCODE || ' SQLERRM:' || SUBSTR(SQLERRM, 1, 500));
+        ROLLBACK;
+        RAISE;
+  END ;
+
+  PROCEDURE PROC_UPDATE_OR_CREATE_USER_SESSION(
+    P_SESSIONID IN VARCHAR,
+    P_USERID IN NUMBER,
+    P_DEVICEID IN VARCHAR2,
+    P_LASTLOGINTIME IN varchar,
+    P_USER_AGENT IN VARCHAR2,
+    P_IPADDRESS IN VARCHAR2,
+    P_TOKEN IN VARCHAR2,
+    P_RETURN OUT NUMBER
+  )
+  IS
+    v_count NUMBER DEFAULT 0;
+    v_loginsts VARCHAR2(50);
+  BEGIN
+    pkg_log.logmsg('P_USERID: ' || P_USERID ||
+                    ', P_DEVICEID: ' || P_DEVICEID ||
+                    ', P_LASTLOGINTIME: ' || P_LASTLOGINTIME ||
+                    ', P_USER_AGENT: ' || P_USER_AGENT ||
+                    ', P_IPADDRESS: ' || P_IPADDRESS);
+    SELECT COUNT(1) INTO v_count FROM usersessions a WHERE a.ip_address = P_SESSIONID AND a.userid = P_USERID;
+    IF v_count = 0 THEN -- Chưa có session, tạo mới
+        INSERT INTO usersessions(id, userid, deviceid, loginstatus, lastlogin, user_agent, ip_address, token)
+        VALUES(P_SESSIONID, P_USERID, P_DEVICEID, 'Y', TO_DATE(P_LASTLOGINTIME, 'dd/MM/yyyy HH24:MI:SS'), P_USER_AGENT, P_IPADDRESS, P_TOKEN);
+
+        -- Update loginsts các session khác chung userid thành N
+        UPDATE usersessions a SET a.loginstatus = 'N' WHERE a.userid = P_USERID AND a.id <> P_SESSIONID;
+    ELSE -- Có sẵn session rồi thì update
+        UPDATE usersessions a SET a.loginstatus = 'Y', a.lastlogin = TO_DATE(P_LASTLOGINTIME, 'dd/MM/yyyy HH24:MI:SS'), a.token = P_TOKEN WHERE a.userid = P_USERID AND a.id = P_SESSIONID;
+        UPDATE usersessions a SET a.loginstatus = 'N' WHERE a.userid = P_USERID AND a.id <> P_SESSIONID;
+    END IF;
+
+    P_RETURN := 0;
+    COMMIT;
+    RETURN;
+  EXCEPTION WHEN OTHERS THEN
+    PKG_LOG.LOGMSG('PROC_UPDATE_OR_CREATE_USER_SESSION TRACE:' || SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE, 0, 500) || ' CODE:' || SQLCODE || ' SQLERRM:' || SUBSTR(SQLERRM, 1, 500));
+    P_RETURN := -1;
+    ROLLBACK;
+  END PROC_UPDATE_OR_CREATE_USER_SESSION;
+
+  PROCEDURE PROC_KILL_USER_SESSION(
+    P_USERID IN NUMBER,
+    P_DEVICEID IN VARCHAR2,
+    P_LASTLOGINTIME IN DATE,
+    P_USER_AGENT IN VARCHAR2,
+    P_IPADDRESS IN VARCHAR2,
+    P_RETURN OUT NUMBER
+  )
+  IS
+    v_count NUMBER DEFAULT 0;
+  BEGIN
+    UPDATE usersessions a SET a.loginstatus = 'N' WHERE a.userid = P_USERID AND a.ip_address = P_IPADDRESS;
+    P_RETURN := 0;
+    COMMIT;
+  EXCEPTION WHEN OTHERS THEN
+    PKG_LOG.LOGMSG('PROC_KILL_USER_SESSION TRACE:' || SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE, 0, 500) || ' CODE:' || SQLCODE || ' SQLERRM:' || SUBSTR(SQLERRM, 1, 500));
+    P_RETURN := -1;
+    ROLLBACK;
+  END PROC_KILL_USER_SESSION;
+
+  PROCEDURE PROC_GET_BLACK_LIST_TOKEN(
+    P_USERID IN NUMBER,
+    P_CURSOR OUT PKG_COMMON.TCURSOR
+  )
+  IS
+  BEGIN
+    OPEN P_CURSOR FOR
+        SELECT a.token FROM usersessions a WHERE a.loginstatus = 'N';
+  END;
+END;
+/

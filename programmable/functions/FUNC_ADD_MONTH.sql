@@ -1,0 +1,77 @@
+CREATE OR REPLACE FUNCTION               func_add_month
+
+  (
+
+    P_DATE_IN IN DATE,
+    P_ADD_MONTH IN  NUMBER,
+    P_PROTYPE IN VARCHAR2 DEFAULT 'M'
+
+
+  )
+
+  RETURN DATE
+
+IS
+
+
+
+V_NEW_DATE DATE;
+
+
+
+V_NGAY VARCHAR(2);
+
+
+
+BEGIN
+
+   IF P_DATE_IN IS NULL  THEN
+
+     RETURN NULL;
+   END IF;
+
+    V_NGAY:= TO_CHAR(P_DATE_IN,'DD');
+
+    IF P_PROTYPE = 'M' THEN
+    -- N?U LA LO?I K? H?N TINH THEO THANG
+          V_NEW_DATE:= ADD_MONTHS(P_DATE_IN,P_ADD_MONTH);
+
+        IF (V_NGAY<TO_CHAR(V_NEW_DATE,'DD'))  THEN
+
+            V_NEW_DATE:=TO_DATE(TO_CHAR(V_NEW_DATE,'YYYYMM')||V_NGAY,'YYYYMMDD');
+
+        END IF;
+    ELSIF P_PROTYPE = 'D' THEN
+    -- N?U LA LO?I K? H?N TINH THEO NGAY
+       V_NEW_DATE:=  P_DATE_IN + P_ADD_MONTH ;
+    END IF;
+
+
+
+
+
+    while (FUNC_CHECK_BUSDATE(V_NEW_DATE,'02')=0)
+
+    LOOP
+
+      V_NEW_DATE:=  FUNC_GET_TRADING_DATE(V_NEW_DATE,1);
+      IF V_NEW_DATE = '01-JAN-0001' THEN
+             RETURN V_NEW_DATE;
+      END IF;
+
+    END LOOP;
+
+
+
+   RETURN TRUNC(V_NEW_DATE);
+
+
+
+EXCEPTION
+
+   WHEN OTHERS THEN
+
+      RETURN '01-JAN-0001';
+
+END;
+/

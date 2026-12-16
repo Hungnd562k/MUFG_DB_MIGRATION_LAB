@@ -1,0 +1,35 @@
+CREATE OR REPLACE FUNCTION               func_gen_afno
+
+  RETURN  VARCHAR2 IS
+
+
+V_AFACCTNO VARCHAR2(100) DEFAULT '1';
+V_SEQ NUMBER;
+
+BEGIN
+
+SELECT to_char(NVL(MAX(ODR)+1,1)) into V_AFACCTNO
+FROM (
+        SELECT ROWNUM ODR, AFACCTNO
+        FROM
+            (
+            SELECT AFACCTNO FROM (
+
+              SELECT AFACCTNO FROM AFMAST WHERE  AFACCTNO LIKE 'B%'
+                 UNION ALL
+               SELECT AFACCTNO FROM W2020_ACCOUNT_DEL     WHERE  AFACCTNO LIKE 'B%'
+             )
+             ORDER BY AFACCTNO
+
+            ) DAT
+        WHERE TO_NUMBER(substr(DAT.AFACCTNO,2, 9)) = ROWNUM
+    );
+
+   V_AFACCTNO := 'B' || LPAD (V_AFACCTNO, 9, '0');
+    RETURN V_AFACCTNO ;
+EXCEPTION
+   WHEN OTHERS  THEN
+   RAISE;
+     RETURN  V_AFACCTNO ;
+END;
+/

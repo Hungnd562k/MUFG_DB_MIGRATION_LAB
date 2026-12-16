@@ -1,0 +1,94 @@
+CREATE OR REPLACE PROCEDURE                             se0045 (
+   PV_REFCURSOR   IN OUT   PKG_REPORT.REF_CURSOR,
+   OPT            IN       VARCHAR2,
+   BRID           IN       VARCHAR2,
+   P_FROM_DATE      IN       VARCHAR2,
+   P_TO_DATE        IN       VARCHAR2,
+   P_TYPE           IN      VARCHAR2,
+   P_TELLER         IN      VARCHAR2
+)
+IS
+
+-- ---------   ------  -------------------------------------------
+   V_STROPTION        VARCHAR2 (50);         -- A: ALL; B: BRANCH; S: SUB-BRANCH
+   V_STRBRID          VARCHAR2 (40);
+   --V_STRIDATE         VARCHAR2(10);
+   V_STRSYMBOL      VARCHAR2 (20);
+   V_TYPE           VARCHAR2(500);
+   V_TELLER         VARCHAR2(20);
+   V_TYPE_TMP           VARCHAR2(500);
+   A    VARCHAR2(5000);
+-- DECLARE PROGRAM VARIABLES AS SHOWN ABOVE
+BEGIN
+
+   V_STROPTION := OPT;
+
+   IF (V_STROPTION <> 'A') AND (BRID <> 'ALL')
+   THEN
+      V_STRBRID := BRID;
+   ELSE
+      V_STRBRID := '%%';
+   END IF;
+--- DCM LAM THU CONG 4 TRUONG HOP
+   IF (P_TYPE <> 'ALL')  THEN
+      IF P_TYPE  = '00' THEN -- THANG NAY LA CHUNG KHOAN
+--            V_TYPE :=  '(''001'',''002'',''003'',''004'',''011'',''012'',''013'',''014'',''021'',''022'',''031'',''032'',''033'',''034'',''035'',''041'')';
+            V_TYPE := '(''001'',''002'',''003'',''004'',''011'',''012'',''013'',''014'',''021'',''022'',''031'',''032'',''033'',''034'',''035'',''041'')';
+      ELSIF P_TYPE = '08' THEN -- THANG NAY LA BAT DONG SAN
+--            V_TYPE := ('081','082','083','084','085');
+            V_TYPE := '(''081'',''082'',''083'',''084'',''085'')';
+      ELSIF P_TYPE = '09' THEN -- THANG NAY LA TAI SAN KHAC
+            V_TYPE := '091';
+      END IF;
+   --ELSE
+      --V_TYPE := '';
+   END IF;
+
+   IF (P_TELLER <> 'ALL') THEN
+      V_TELLER :=  P_TELLER;
+   ELSE
+      V_TELLER := '%%';
+   END IF;
+
+   -- GET REPORT'S DATA
+
+            OPEN PV_REFCURSOR
+            FOR
+                SELECT A.TXDATE, A.BUSDATE, A.TXNUM,T.VN_TXDESC,CASE WHEN B.AFACCTNO IS NULL THEN AF.AFACCTNO ELSE B.AFACCTNO END AFACCTNO ,
+                    AF.AFNAME AFNAME_C1, B.AFNAME AFNAME_C2,'' CO_AFACCTNO, '' CO_AFNAME_C1, '' CO_AFNAME_C2,
+                    S.SYMBOL,CASE WHEN B.AMOUNT IS NULL THEN DECODE(S.TYPE,'082',A.AMOUNT,'091',A.AMOUNT, A.quantity) ELSE B.AMOUNT END AMOUNT, S.TYPE,
+                    TL.TLNAME, TL.TLFULLNAME, TO_DATE(P_FROM_DATE,'DD/MM/YYYY') F_DATE, TO_DATE(P_TO_DATE,'DD/MM/YYYY') T_DATE
+                    FROM SETRAN A,
+                    (SELECT A1.AFACCTNO, A1.AFNAME, A2.TRANID, DECODE(S1.TYPE,'082',A2.AMOUNT,'091',A2.AMOUNT, A2.quantity) AMOUNT
+                    FROM AFMAST A1,SETRANDTL A2, SECURITIES S1
+                    WHERE A1.AFACCTID = A2.AFACCTID AND A1.DELETED = 0 AND S1.deleted = 0 AND S1.secid = A2.secid ) B,
+                    SECURITIES S, TLTX T, AFMAST AF, TLPROFILES TL
+                    WHERE A.DELETED = 0 AND S.DELETED = 0 AND AF.DELETED = 0 AND TL.DELETED = 0 AND TL.TLNAME = A.CREATED_BY AND  A.SECID = S.SECID AND T.TLTXCD = A.TLTXCD
+                    AND AF.AFACCTID = A.AFACCTID AND A.TRANID = B.TRANID(+)
+                    AND (A.TXDATE >= TO_DATE(P_FROM_DATE,'DD/MM/YYYY') AND A.TXDATE <= TO_DATE(P_TO_DATE,'DD/MM/YYYY'))
+                    --AND S.TYPE IN ('001','002','003','004','011','012','013','014','021','022','031','032','033','034','035','041')
+                    AND (INSTR(V_TYPE,S.TYPE) > 0 OR V_TYPE IS NULL)
+                    AND A.CREATED_BY LIKE V_TELLER AND A.BRID LIKE V_STRBRID
+                UNION ALL
+                SELECT A.TXDATE, A.BUSDATE, A.TXNUM,T.VN_TXDESC,CASE WHEN B.AFACCTNO IS NULL THEN AF.AFACCTNO ELSE B.AFACCTNO END AFACCTNO ,
+                    AF.AFNAME AFNAME_C1, B.AFNAME AFNAME_C2,'' CO_AFACCTNO, '' CO_AFNAME_C1, '' CO_AFNAME_C2,
+                    S.SYMBOL,CASE WHEN B.AMOUNT IS NULL THEN DECODE(S.TYPE,'082',A.AMOUNT,'091',A.AMOUNT, A.quantity) ELSE B.AMOUNT END AMOUNT, S.TYPE,
+                    TL.TLNAME, TL.TLFULLNAME , TO_DATE(P_FROM_DATE,'DD/MM/YYYY') F_DATE, TO_DATE(P_TO_DATE,'DD/MM/YYYY') T_DATE
+                    FROM SETRANA A,
+                    (SELECT A1.AFACCTNO, A1.AFNAME, A2.TRANID, DECODE(S1.TYPE,'082',A2.AMOUNT,'091',A2.AMOUNT, A2.quantity) AMOUNT
+                    FROM AFMAST A1,SETRANDTLA A2, SECURITIES S1
+                    WHERE A1.AFACCTID = A2.AFACCTID AND A1.DELETED = 0 AND S1.deleted = 0 AND S1.secid = A2.secid ) B,
+                    SECURITIES S, TLTX T, AFMAST AF, TLPROFILES TL
+                    WHERE A.DELETED = 0 AND S.DELETED = 0 AND AF.DELETED = 0 AND TL.DELETED = 0 AND TL.TLNAME = A.CREATED_BY AND  A.SECID = S.SECID AND T.TLTXCD = A.TLTXCD
+                    AND AF.AFACCTID = A.AFACCTID AND A.TRANID = B.TRANID(+)
+                    AND (A.TXDATE >= TO_DATE(P_FROM_DATE,'DD/MM/YYYY') AND A.TXDATE <= TO_DATE(P_TO_DATE,'DD/MM/YYYY'))
+--                    AND S.TYPE IN ('001','002','003','004','011','012','013','014','021','022','031','032','033','034','035','041')
+                     AND (INSTR(V_TYPE,S.TYPE) > 0 OR V_TYPE IS NULL)
+                    AND A.CREATED_BY LIKE V_TELLER AND A.BRID LIKE V_STRBRID;
+
+ EXCEPTION
+   WHEN OTHERS
+   THEN
+     RAISE;
+END;
+/

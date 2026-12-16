@@ -1,0 +1,422 @@
+CREATE OR REPLACE PACKAGE                                 pkg_complete_vsd_trans
+  IS
+
+C_VSD_MANUAL_APPROVE VARCHAR2(2) := '34';-- HOAN TAT THU CONG DONG Y GD
+C_VSD_MANUAL_REFJECT VARCHAR2(2) := '35';-- HOAN TAT THU CONG HUY GIAO DICH
+PROCEDURE PROC_GET_TRAN_TO_COMP
+(
+  P_ID IN NUMBER,
+  P_TABLE_NAME IN VARCHAR2,
+  P_CURSOR OUT PKG_COMMON.TCURSOR
+);
+
+PROCEDURE PROC_VSD_TRAN_MANUAL_INSERT
+(
+ P_TRANID IN NUMBER,
+ P_TABLE_NAME IN VARCHAR2,
+ P_VSD_STATUS IN VARCHAR2,
+ P_VSD_REFNUM IN VARCHAR2,
+ P_TXDESC IN VARCHAR2,
+ P_USER_ID IN VARCHAR2,
+ P_ERROR_CODE OUT VARCHAR,
+ P_ERROR_MESS  OUT VARCHAR2
+);
+
+PROCEDURE PROC_TRANS_COMP_GET_BY_ID
+(
+  P_ID IN NUMBER,
+  P_CURSOR OUT PKG_COMMON.TCURSOR
+);
+
+PROCEDURE PROC_DO_APPROVE
+(
+    P_ID IN NUMBER,
+    P_USER_ID IN VARCHAR2,
+    P_ERROR_CODE OUT VARCHAR,
+    P_ERROR_MESS  OUT VARCHAR2
+ );
+
+
+PROCEDURE PROC_DO_REJECT
+(
+    P_ID IN NUMBER,
+    P_USER_ID IN VARCHAR2,
+    P_ERROR_CODE OUT VARCHAR,
+    P_ERROR_MESS  OUT VARCHAR2
+ );
+
+END;
+/
+
+CREATE OR REPLACE PACKAGE BODY pkg_complete_vsd_trans
+IS
+
+PROCEDURE PROC_GET_TRAN_TO_COMP
+(
+  P_ID IN NUMBER,
+  P_TABLE_NAME IN VARCHAR2,
+  P_CURSOR OUT PKG_COMMON.TCURSOR
+)
+IS
+V_COUNT NUMBER;
+BEGIN
+
+ OPEN P_CURSOR FOR SELECT * FROM V_COMPLETE_VSD_TRANS A WHERE A.TABLE_NAME = P_TABLE_NAME  AND A.TRANID = P_ID;
+
+EXCEPTION WHEN OTHERS THEN
+    PKG_LOG.LOGMSG(' TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE);
+    RAISE;
+END;
+
+PROCEDURE PROC_GET_VSDTRAN_COMP_BY_ID
+(
+  P_ID IN NUMBER,
+  P_CURSOR OUT PKG_COMMON.TCURSOR
+)
+IS
+
+BEGIN
+
+ OPEN P_CURSOR FOR
+  SELECT  A.ID, A.TXDATE, A.BUSDATE, A.TABLE_NAME, A.TRANID, A.TLTXCD,
+         A.VSD_STATUS, A.VSD_REFNUM, A.STATUS, A.CREATED_BY,
+         A.CREATED_DATE, A.MODIFIED_BY, A.MODIFIED_DATE, A.APPROVED_BY,
+         A.APPROVED_DATE, A.DELETED, A.TXDESC,
+         B.AFACCTNO, B.AFNAME, B.CIFNO, TLPROFILES.TLFULLNAME CREATED_BY_NAME,
+         AL1.VN_CDCONTENT VSD_STATUS_NAME, TLTX.TLTXCD || ' ' || TLTX.VN_TXDESC TRAN_NAME
+    FROM VSD_TRANS_MANUAL A
+    LEFT JOIN AFMAST B ON A.AFACCTNO = B.AFACCTNO AND B.DELETED = 0
+    LEFT JOIN TLPROFILES ON A.CREATED_BY = TLPROFILES.TLID
+    LEFT JOIN TLTX ON A.TLTXCD = TLTX.TLTXCD
+    LEFT JOIN (
+         SELECT * FROM ALLCODE A WHERE A.CDTYPE = 'VSD_TRAN_COMPLETE' AND A.CDNAME = 'VSD_STATUS'
+       ) AL1 ON A.VSD_STATUS = AL1.CDVAL
+    WHERE A.STATUS = 'N' AND A.DELETED = 0
+    AND A.ID = P_ID;
+
+EXCEPTION WHEN OTHERS THEN
+    PKG_LOG.LOGMSG(' TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE);
+    RAISE;
+END;
+
+PROCEDURE PROC_VSD_TRAN_MANUAL_INSERT
+(
+ P_TRANID IN NUMBER,
+ P_TABLE_NAME IN VARCHAR2,
+ P_VSD_STATUS IN VARCHAR2,
+ P_VSD_REFNUM IN VARCHAR2,
+ P_TXDESC IN VARCHAR2,
+ P_USER_ID IN VARCHAR2,
+ P_ERROR_CODE OUT VARCHAR,
+ P_ERROR_MESS  OUT VARCHAR2
+)
+IS
+BEGIN
+P_ERROR_CODE := 0;
+
+ FOR VC IN
+ (
+  SELECT * FROM V_COMPLETE_VSD_TRANS A WHERE A.TABLE_NAME = P_TABLE_NAME AND A.TRANID = P_TRANID
+  )
+  LOOP
+    INSERT INTO VSD_TRANS_MANUAL (
+   ID, TXDATE, BUSDATE, TABLE_NAME, TRANID, TLTXCD,
+   VSD_STATUS, VSD_REFNUM, STATUS,
+   CREATED_BY, CREATED_DATE,
+   DELETED, TXDESC, AFACCTNO, TXNUM
+   )
+   VALUES (
+     SEQ_VSD_TRAN_MANUAL.NEXTVAL, F_BUSDATE, F_BUSDATE , P_TABLE_NAME, P_TRANID, VC.TLTXCD,
+     P_VSD_STATUS,P_VSD_REFNUM, 'N',
+     P_USER_ID, SYSDATE,
+     0, P_TXDESC, VC.AFACCTNO, VC.TXNUM
+   );
+
+  END LOOP;
+
+
+EXCEPTION WHEN OTHERS THEN
+    PKG_LOG.LOGMSG(' TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE);
+    P_ERROR_CODE := -1;
+
+END;
+
+
+
+PROCEDURE PROC_TRANS_COMP_GET_BY_ID
+(
+  P_ID IN NUMBER,
+  P_CURSOR OUT PKG_COMMON.TCURSOR
+)
+IS
+V_COUNT NUMBER;
+BEGIN
+
+ OPEN P_CURSOR FOR
+ SELECT  A.ID, A.TXDATE, A.BUSDATE, A.TABLE_NAME, A.TRANID, A.TLTXCD,
+         A.VSD_STATUS, A.VSD_REFNUM, A.STATUS, A.CREATED_BY,
+         A.CREATED_DATE, A.MODIFIED_BY, A.MODIFIED_DATE, A.APPROVED_BY,
+         A.APPROVED_DATE, A.DELETED, A.TXDESC,
+         B.AFACCTNO, B.AFNAME, B.CIFNO, TLPROFILES.TLFULLNAME CREATED_BY_NAME,
+         AL1.VN_CDCONTENT VSD_STATUS_NAME, TLTX.TLTXCD || ' ' || TLTX.VN_TXDESC    TRAN_NAME
+    FROM VSD_TRANS_MANUAL A
+    LEFT JOIN AFMAST B ON A.AFACCTNO = B.AFACCTNO AND B.DELETED = 0
+    LEFT JOIN TLPROFILES ON A.CREATED_BY = TLPROFILES.TLID
+    LEFT JOIN TLTX ON A.TLTXCD = TLTX.TLTXCD
+    LEFT JOIN (
+         SELECT * FROM ALLCODE A WHERE A.CDTYPE = 'VSD_TRAN_COMPLETE' AND A.CDNAME = 'VSD_STATUS'
+       ) AL1 ON A.VSD_STATUS = AL1.CDVAL
+    WHERE A.STATUS = 'N' AND A.DELETED = 0
+    AND A.ID = P_ID;
+
+EXCEPTION WHEN OTHERS THEN
+    PKG_LOG.LOGMSG(' TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE);
+    RAISE;
+END;
+
+
+PROCEDURE PROC_DO_APPROVE
+(
+    P_ID IN NUMBER,
+    P_USER_ID IN VARCHAR2,
+    P_ERROR_CODE OUT VARCHAR,
+    P_ERROR_MESS  OUT VARCHAR2
+ )
+ IS
+ V_COUNT NUMBER;
+ V_COUNT_SETRAN NUMBER;
+ V_REFTRANID VARCHAR2(20);
+ V_CONFIRM_TYPE VARCHAR2(10);
+ V_VSD_REFNUM VARCHAR2(50);
+ V_LNGERROR VARCHAR2(20);
+ V_TLTXCD VARCHAR2(10);
+ v_check_cm VARCHAR2(10) DEFAULT 'TRUE';
+ v_status VARCHAR2(10);
+ v_return NUMBER DEFAULT -1;
+ v_return_error VARCHAR2(200);
+ V_AFACCTID VARCHAR2(20);
+ V_TABLENAME VARCHAR2(20);
+ V_SECID VARCHAR2(20);
+ V_individual_bonds VARCHAR2(1);
+ V_CHECKTPRL VARCHAR2(1);
+ v_symbol VARCHAR2(50);
+ BEGIN
+ -- Check trùng maker/checker
+   proc_check_before_arpv(P_ID, P_USER_ID, 'VSD_TRANS_MANUAL', v_check_cm);
+   IF v_check_cm = 'FALSE' THEN
+        P_ERROR_CODE := -1; -- Trùng
+        P_ERROR_MESS := pkg_common.C_SAME_CHECKER_MAKER;
+        RETURN;
+   END IF;
+
+ P_ERROR_CODE := 0;
+
+ SELECT COUNT(0) INTO V_COUNT FROM VSD_TRANS_MANUAL A WHERE A.ID = P_ID AND A.DELETED = 0 AND A.STATUS IN ('N');
+
+ -- KIEM TRA TRANG THAI GIAO DICH CO HOP LE KHONG
+ IF V_COUNT = 0 THEN
+      P_ERROR_CODE := -1;
+      P_ERROR_MESS := UNISTR('Tr\1EA1ng th\00E1i giao d\1ECBch kh\00F4ng h\1EE3p l\1EC7, vui l\00F2ng ki\1EC3m tra l\1EA1i');
+      RETURN;
+ END IF;
+
+ SELECT A.TRANID,A.VSD_STATUS , A.VSD_REFNUM, A.TLTXCD, A.TABLE_NAME
+ INTO V_REFTRANID, V_CONFIRM_TYPE, V_VSD_REFNUM, V_TLTXCD, V_TABLENAME FROM  VSD_TRANS_MANUAL A WHERE A.ID = P_ID;
+ SELECT COUNT(0) INTO V_COUNT FROM V_COMPLETE_VSD_TRANS A WHERE A.TRANID = V_REFTRANID;
+
+ IF V_COUNT = 0 THEN
+      P_ERROR_CODE := -1;
+      P_ERROR_MESS :=UNISTR('Tr\1EA1ng th\00E1i giao d\1ECBch g\1ED1c kh\00F4ng h\1EE3p l\1EC7, vui l\00F2ng ki\1EC3m tra l\1EA1i');
+      RETURN;
+ END IF;
+
+   SELECT COUNT(0) INTO V_COUNT FROM V_COMPLETE_VSD_TRANS A WHERE A.TRANID = V_REFTRANID;
+    IF V_COUNT = 0 THEN
+      P_ERROR_CODE := -1;
+      P_ERROR_MESS := UNISTR('Kh\00F4ng th\1EC3 thay \0111\1ED5i tr\1EA1ng th\00E1i giao d\1ECBch g\1ED1c, vui l\00F2ng ki\1EC3m tra l\1EA1i');
+      RETURN;
+    END IF;
+
+    -- Chia flow xử lý stplogout/krx_stplogout
+    SELECT COUNT(1) INTO V_COUNT FROM (
+        SELECT s.txnum FROM stplogout s where s.txstatus in (1,3,31)
+        UNION ALL
+        SELECT s.txnum FROM krx_stplogout s where s.txstatus in (1,3,31)
+    ) s WHERE s.txnum = V_REFTRANID;
+
+    -- v_count=0 văng lỗi; v_count=1 có dlieu 1 trong 2 bảng; v_count=2 phải check thêm là krx hay tlrl
+    IF v_count <> 1 THEN
+        if  (v_count = 0) THEN
+            pkg_log.logmsg('PROC_DO_APPROVE VSD TRANS MANUAL: P_ID: ' || P_ID);
+            P_ERROR_CODE := -1;
+            P_ERROR_MESS := UNISTR('Kh\00F4ng th\1EC3 x\1EED l\00FD giao d\1ECBch g\1ED1c');
+            RETURN;
+        END IF;
+
+    END IF;
+    -- check phải là GD TPRL ko
+         IF (V_TABLENAME = 'SETRAN') THEN
+                SELECT SECID, symbol INTO V_SECID, v_symbol FROM SETRAN
+                WHERE TRANID = V_REFTRANID AND DELETED = 0 AND TLTXCD = V_TLTXCD;
+
+                pkg_log.logmsg('PROC_DO_APPROVE VSD TRANS MANUAL: P_ID: ' || P_ID || ',V_SECID=' || V_SECID);
+
+                --gd cam co nhieu ma (2331) :symbol dang ABC|CDE, dang luu nhieu ma vao setran_detail
+                --secid = null -> lay secid tu symbol
+                IF V_SECID IS NULL AND V_TLTXCD IN (2331, 2254) THEN
+                    pkg_log.logmsg('PROC_DO_APPROVE VSD TRANS MANUAL sinh secid tu setran_detail: P_ID: ' || P_ID
+                        || ',V_SECID=' || V_SECID);
+
+                    SELECT COUNT(*) INTO V_COUNT_SETRAN
+                    FROM setran_detail a WHERE a.setran_tranid = V_REFTRANID AND a.symbol = v_symbol AND a.deleted = 0;
+
+                    pkg_log.logmsg('PROC_DO_APPROVE VSD TRANS MANUAL P_ID: ' || P_ID
+                        || ',V_COUNT_SETRAN=' || V_COUNT_SETRAN);
+
+                    IF V_COUNT_SETRAN > 0 THEN
+                        SELECT a.secid INTO V_SECID
+                        FROM setran_detail a WHERE a.setran_tranid = V_REFTRANID AND a.symbol = v_symbol AND a.deleted = 0;
+                    END IF;
+                END IF ;
+
+                pkg_log.logmsg('PROC_DO_APPROVE VSD TRANS MANUAL P_ID: ' || P_ID
+                        || ',V_SECID=' || V_SECID);
+
+                SELECT individual_bonds INTO V_individual_bonds FROM securities s WHERE s.secid = V_SECID;
+                IF V_individual_bonds = 'Y' THEN
+                     V_CHECKTPRL := 'Y';
+                ELSE
+                    V_CHECKTPRL := 'N';
+                END IF;
+         END IF;
+    IF (v_count = 1 OR v_count = 2) THEN
+        FOR v_r IN (
+            SELECT s.txnum, 'STPLOGOUT' AS tablename FROM stplogout s WHERE s.txnum = V_REFTRANID
+            UNION ALL
+            SELECT s.txnum, 'KRX_STPLOGOUT' AS tablename FROM krx_stplogout s WHERE s.txnum = V_REFTRANID
+        )
+        LOOP
+            IF v_r.tablename = 'STPLOGOUT' AND V_CHECKTPRL = 'Y' THEN
+
+                AUTO_RECEIVED_FROMVSD_PROC(V_TRANID=> V_REFTRANID, V_RESULT=> V_CONFIRM_TYPE,
+                V_TLTXCD=> V_TLTXCD, V_LNGERROR=> V_LNGERROR, V_VSD_REFNUM=> V_VSD_REFNUM);
+
+                IF TO_NUMBER( V_LNGERROR) <> 0 THEN
+                      P_ERROR_CODE := -1;
+                      P_ERROR_MESS := UNISTR('Kh\00F4ng th\1EC3 x\1EED l\00FD giao d\1ECBch g\1ED1c');
+                      RETURN;
+                END IF;
+
+                --C_VSD_MANUAL_APPROVE VARCHAR2(2) := '34';-- HOAN TAT THU CONG DONG Y GD
+                --C_VSD_MANUAL_REFJECT VARCHAR2(2) := '35';-- HOAN TAT THU CONG HUY GIAO DICH
+
+                UPDATE STPLOGOUT A SET A.TXSTATUS = CASE WHEN V_CONFIRM_TYPE = 'Y' THEN  C_VSD_MANUAL_APPROVE ELSE  C_VSD_MANUAL_REFJECT END
+                WHERE A.TXNUM =  V_REFTRANID;
+
+            ELSIF v_r.tablename = 'KRX_STPLOGOUT' THEN
+
+                PKG_KRX_PROCESS_VSD_NEW.PROC_COMPLETE_TRANS_MANUAL(V_REFTRANID, V_CONFIRM_TYPE , v_return, v_return_error);
+
+                IF v_return <> 0 THEN
+                    P_ERROR_CODE := -1;
+                    P_ERROR_MESS := 'Không thể xử lý giao dịch gốc';
+                    RETURN;
+                ELSE
+                    UPDATE KRX_STPLOGOUT A SET A.TXSTATUS = CASE WHEN V_CONFIRM_TYPE = 'Y' THEN  C_VSD_MANUAL_APPROVE ELSE  C_VSD_MANUAL_REFJECT END
+                    WHERE A.TXNUM =  V_REFTRANID;
+                    P_ERROR_CODE := 0;
+                    P_ERROR_MESS := 'Hoàn tất thành công';
+
+                    pkg_log.logmsg('log check complete manual TXNUM=' || V_REFTRANID || ',V_CONFIRM_TYPE='||V_CONFIRM_TYPE
+                        || 'TIME=' || TO_CHAR(SYSTIMESTAMP, 'DD/MM/YYYY HH24:MI:SS.FF6'));
+                END IF;
+
+
+/*                IF (V_TLTXCD = '1102' ) THEN
+                    SELECT AFACCTID INTO V_AFACCTID FROM CFTRAN
+                    WHERE TRANID = V_REFTRANID AND DELETED = 0 AND TLTXCD = V_TLTXCD;
+
+                    --20261112 trungdh bo sung update tk cap 2 ve hieu luc
+                    --cu
+                    --UPDATE AFMAST SET STATUS = 2 WHERE  AFACCTID = V_AFACCTID AND DELETED = 0;
+                    --moi
+                    UPDATE AFMAST SET STATUS = 2 WHERE deleted = 0 AND cifno = (
+                        SELECT cifno FROM afmast a WHERE a.AFACCTID = V_AFACCTID
+                    );
+
+                ELSIF(V_TLTXCD = '1105' ) THEN
+                    SELECT AFACCTID INTO V_AFACCTID FROM CFTRAN WHERE TRANID = V_REFTRANID AND DELETED = 0 AND TLTXCD = V_TLTXCD;
+
+
+                    --20261112 trungdh bo sung update tk cap 2 ve het hieu luc
+                    --cu
+                    --UPDATE AFMAST SET STATUS = 4 WHERE  AFACCTID = V_AFACCTID AND DELETED = 0;
+                    --moi
+                    UPDATE AFMAST SET STATUS = 4 WHERE deleted = 0 AND cifno = (
+                        SELECT cifno FROM afmast a WHERE a.AFACCTID = V_AFACCTID
+                    );
+                END IF;*/
+            END IF;
+        END LOOP;
+    END IF;
+
+   UPDATE VSD_TRANS_MANUAL A SET A.STATUS = 'A', A.APPROVED_BY = P_USER_ID, A.APPROVED_DATE = SYSDATE
+    WHERE A.ID = P_ID;
+
+   COMMIT;
+   EXCEPTION WHEN OTHERS THEN
+        PKG_LOG.LOGMSG('PKG_COMPLETE_VSD_TRANS PROC_DO_APPROVE TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE  || ' SQLERRM:' ||SUBSTR(SQLERRM,1,500)) ;
+        RAISE;
+        P_ERROR_CODE:= -1;
+ END;
+
+
+PROCEDURE PROC_DO_REJECT
+(
+    P_ID IN NUMBER,
+    P_USER_ID IN VARCHAR2,
+    P_ERROR_CODE OUT VARCHAR,
+    P_ERROR_MESS  OUT VARCHAR2
+ )
+ IS
+ V_COUNT NUMBER;
+ V_REFTRANID VARCHAR2(20);
+ V_CONFIRM_TYPE VARCHAR2(10);
+ V_VSD_REFNUM VARCHAR2(50);
+ V_LNGERROR VARCHAR2(20);
+ V_TLTXCD VARCHAR2(10);
+ v_check_cm VARCHAR2(10) DEFAULT 'TRUE';
+ BEGIN
+ P_ERROR_CODE := 0;
+ SELECT COUNT(0) INTO V_COUNT FROM VSD_TRANS_MANUAL A WHERE A.ID = P_ID AND A.DELETED = 0 AND A.STATUS IN ('N');
+
+ -- KIEM TRA TRANG THAI GIAO DICH CO HOP LE KHONG
+ IF V_COUNT = 0 THEN
+      P_ERROR_CODE := -1;
+      P_ERROR_MESS := UNISTR('Tr\1EA1ng th\00E1i giao d\1ECBch kh\00F4ng h\1EE3p l\1EC7, vui l\00F2ng ki\1EC3m tra l\1EA1i');
+      RETURN;
+ END IF;
+
+    -- Check trùng maker/checker
+   proc_check_before_arpv(P_ID, P_USER_ID, 'VSD_TRANS_MANUAL', v_check_cm);
+   IF v_check_cm = 'FALSE' THEN
+        P_ERROR_CODE := -500003; -- Trùng
+        P_ERROR_MESS := pkg_common.C_SAME_CHECKER_MAKER;
+        RETURN;
+   END IF;
+
+   UPDATE VSD_TRANS_MANUAL A SET A.STATUS = 'R', A.APPROVED_BY = P_USER_ID, A.APPROVED_DATE = SYSDATE
+    WHERE A.ID = P_ID;
+   COMMIT;
+
+
+
+   EXCEPTION WHEN OTHERS THEN
+        PKG_LOG.LOGMSG(' TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE) ;
+        RAISE;
+        P_ERROR_CODE:= -1;
+ END;
+
+
+END;
+/

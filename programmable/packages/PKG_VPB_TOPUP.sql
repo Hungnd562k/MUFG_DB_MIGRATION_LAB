@@ -1,0 +1,339 @@
+CREATE OR REPLACE PACKAGE                             pkg_vpb_topup
+IS
+
+PROCEDURE INSERT_MESSAGE_VPB
+(
+    P_MASTERACCOUNTNUMBER IN  VARCHAR2,
+    P_VIRTUALACCOUNTNUMBER IN  VARCHAR2,
+    P_VIRTUALNAME IN  VARCHAR2,
+    P_AMOUNT IN  VARCHAR2,
+    P_BOOKINGDATE IN  VARCHAR2,
+    P_TRANSACTIONDATE IN  VARCHAR2,
+    P_TRANSACTIONID IN  VARCHAR2,
+    P_REMARK IN  VARCHAR2,
+    P_RECEIPTNAME IN VARCHAR2,
+    P_TRANSCODE IN VARCHAR2,
+    P_RECIPRECALACCOUNT IN VARCHAR2,
+    P_RECIPRECALACCOUNTNAME IN VARCHAR2,
+    P_ATMREFNUM IN VARCHAR2,
+    P_RETURN  OUT VARCHAR2
+);
+
+PROCEDURE PROC_MESSAGE_PROCESS
+(
+ P_RETURN OUT VARCHAR2
+);
+
+PROCEDURE CURRENCY_RATE_INSERT
+(
+    P_CURRENCY IN VARCHAR2,
+    P_BUYRATE  IN NUMBER,
+    P_MIDDRATE  IN NUMBER,
+    P_SELLRATE  IN NUMBER,
+    P_RETURN  OUT VARCHAR2
+);
+
+END;
+/
+
+CREATE OR REPLACE PACKAGE BODY PKG_VPB_TOPUP
+IS
+
+PROCEDURE INSERT_MESSAGE_VPB
+(
+    P_MASTERACCOUNTNUMBER IN  VARCHAR2,
+    P_VIRTUALACCOUNTNUMBER IN  VARCHAR2,
+    P_VIRTUALNAME IN  VARCHAR2,
+    P_AMOUNT IN  VARCHAR2,
+    P_BOOKINGDATE IN  VARCHAR2,
+    P_TRANSACTIONDATE IN  VARCHAR2,
+    P_TRANSACTIONID IN  VARCHAR2,
+    P_REMARK IN  VARCHAR2,
+    P_RECEIPTNAME IN VARCHAR2,
+    P_TRANSCODE IN VARCHAR2,
+    P_RECIPRECALACCOUNT IN VARCHAR2,
+    P_RECIPRECALACCOUNTNAME IN VARCHAR2,
+    P_ATMREFNUM IN VARCHAR2,
+    P_RETURN  OUT VARCHAR2
+)
+IS
+   V_COUNT NUMBER := 0;
+   V_IDMESSAGE VARCHAR2(200 CHAR);
+   V_MSG_SYN  VARCHAR2(2000 CHAR);
+   V_OUT_SYN  NUMBER;
+   v_tllog_txnum VARCHAR2(20 CHAR);
+   v_txnumtmp NUMBER;
+   V_KEY_CHECK VARCHAR2(500);
+   V_IS_REVERT VARCHAR2(2) DEFAULT   'N';
+BEGIN
+
+    P_RETURN := '0';
+
+    V_KEY_CHECK := P_TRANSACTIONID || P_MASTERACCOUNTNUMBER || P_AMOUNT || P_TRANSACTIONDATE;
+
+    --SELECT COUNT(1) INTO V_COUNT FROM VPB_MESSAGE A WHERE A.TRANSACTIONID = P_TRANSACTIONID;
+    --20231123 CHECK THEO RULE MOI  transactionId + masterAccountNumber + amount + transactionDate
+    --OLD SELECT COUNT(1) INTO V_COUNT FROM VPB_MESSAGE A WHERE A.TRANSACTIONID = P_TRANSACTIONID;
+    --NEW
+     SELECT COUNT(1) INTO V_COUNT FROM VPB_MESSAGE A WHERE
+     A.TRANSACTIONID || A.MASTERACCOUNTNUMBER || A.AMOUNT || A.TRANSACTIONDATE = V_KEY_CHECK;
+    --END 20231123 CHECK THEO RULE MOI  transactionId + masterAccountNumber + amount + transactionDate
+    IF V_COUNT > 0 THEN
+        P_RETURN := -2;
+        RETURN;
+    END IF;
+
+    -- KIEM TRA REVERT HAY KHONG
+    SELECT COUNT(0) INTO V_COUNT FROM  vpb_message A WHERE A.TRANSACTIONID = P_TRANSACTIONID AND AMOUNT =( 0 - P_AMOUNT);
+
+    IF V_COUNT > 0 THEN
+      V_IS_REVERT := 'Y';
+    END IF;
+
+    V_IDMESSAGE := TO_CHAR(SYSDATE, 'YYYYMMDD') || SEQ_VPBMESSAGE.NEXTVAL;
+
+    INSERT INTO VPB_MESSAGE A
+    (
+        A.ID, A.MASTERACCOUNTNUMBER, A.VIRTUALACCOUNTNUMBER, A.VIRTUALNAME, A.AMOUNT, A.BOOKINGDATE, A.TRANSACTIONDATE, A.TRANSACTIONID,
+        A.REMARK, A.CREATED_DATE, A.RECEIPTNAME, A.TRANSCODE, STATUS, A.RECIPRECALACCOUNT, A.RECIPRECALACCOUNTNAME, A.ATMREFNUM,
+        IS_REVERT
+    )
+    VALUES
+    (
+        V_IDMESSAGE, P_MASTERACCOUNTNUMBER, P_VIRTUALACCOUNTNUMBER, P_VIRTUALNAME, P_AMOUNT, P_BOOKINGDATE, P_TRANSACTIONDATE, P_TRANSACTIONID,
+        P_REMARK, SYSDATE, P_RECEIPTNAME, P_TRANSCODE, 'N', P_RECIPRECALACCOUNT, P_RECIPRECALACCOUNTNAME, P_ATMREFNUM,
+        V_IS_REVERT
+    );
+
+    P_RETURN := V_IDMESSAGE;
+
+EXCEPTION
+    WHEN OTHERS THEN
+       PKG_LOG.LOGMSG(' TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE  || ' SQLERRM:' ||SUBSTR(SQLERRM,1,500)) ;
+
+        p_return := '-1';
+    RETURN;
+END;
+
+
+PROCEDURE CURRENCY_RATE_INSERT
+(
+    P_CURRENCY IN VARCHAR2,
+    P_BUYRATE  IN NUMBER,
+    P_MIDDRATE  IN NUMBER,
+    P_SELLRATE  IN NUMBER,
+    P_RETURN  OUT VARCHAR2
+)
+IS
+   V_COUNT NUMBER := 0;
+   V_BUSDATE DATE := F_BUSDATE;
+BEGIN
+    IF P_CURRENCY IS NULL OR P_BUYRATE IS NULL OR P_MIDDRATE IS NULL OR P_SELLRATE IS NULL THEN
+        P_RETURN := -2;
+        RETURN;
+    END IF;
+
+    P_RETURN := 0;
+    SELECT COUNT(0) INTO V_COUNT FROM CURRENCY_RATE A WHERE A.CURRENCY = P_CURRENCY;
+    IF V_COUNT = 0 THEN
+       INSERT INTO CURRENCY_RATE( CURRENCY, TXDATE, BUYRATE, MIDDRATE, SELLRATE,
+       CREATED_DATE)
+       VALUES (
+       TRIM(P_CURRENCY), V_BUSDATE, P_MIDDRATE, P_BUYRATE, P_SELLRATE,
+       SYSDATE
+       );
+    ELSE
+         UPDATE  CURRENCY_RATE A SET A.BUYRATE = P_SELLRATE,
+         MIDDRATE = P_MIDDRATE, SELLRATE = P_BUYRATE , A.MODIFIED_DATE = SYSDATE, A.TXDATE = V_BUSDATE
+         WHERE A.CURRENCY = TRIM(P_CURRENCY);
+    END IF;
+
+
+EXCEPTION
+    WHEN OTHERS THEN
+       PKG_LOG.LOGMSG(' TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE  || ' SQLERRM:' ||SUBSTR(SQLERRM,1,500)) ;
+
+        p_return := '-1';
+    RETURN;
+END;
+
+
+
+PROCEDURE PROC_MESSAGE_PROCESS
+(
+ P_RETURN OUT VARCHAR2
+)
+IS
+V_COUNT NUMBER;
+V_AFACCTNO VARCHAR2(50);
+V_AFACCTID NUMBER;
+V_CIACCTID NUMBER;
+V_COUNT_BANKACCOUNT NUMBER;
+V_COUNT_BANKACCOUNT_EXT NUMBER;
+V_COUNT_VIRTUAL_ACC NUMBER;
+V_BUSDATE DATE := F_BUSDATE;
+V_BRID VARCHAR2(20);
+V_CITRAN NUMBER;
+V_SYSUSER VARCHAR2(50) := F_GET_SYS_USER();
+BEGIN
+--4420 credit
+--4421 debit
+P_RETURN := '0';
+
+     FOR VC IN (
+     SELECT  A.ID, A.MASTERACCOUNTNUMBER, A.VIRTUALACCOUNTNUMBER, A.VIRTUALNAME, A.AMOUNT, A.BOOKINGDATE, A.TRANSACTIONDATE, A.TRANSACTIONID,
+        A.REMARK, A.CREATED_DATE, A.RECEIPTNAME, A.TRANSCODE, A.ATMREFNUM  FROM VPB_MESSAGE A WHERE A.STATUS = 'N'
+     )
+     LOOP
+
+                     BEGIN
+
+
+
+                     -- KIEM TRA XEM CO PHAI GIAO DICH PHAT SINH TU DSB KHONG
+                     SELECT COUNT(0) INTO V_COUNT FROM TLLOGBANKOUT A WHERE A.transnum = VC.ATMREFNUM;
+                     SELECT COUNT(0) INTO V_COUNT_BANKACCOUNT FROM CIMAST A WHERE A.BANKACCOUNT = VC.MASTERACCOUNTNUMBER;
+
+                      SELECT COUNT(0) INTO V_COUNT_BANKACCOUNT_EXT FROM CIMAST_EXT A WHERE A.BANKACCOUNT = VC.MASTERACCOUNTNUMBER;
+                    dbms_output.put_line('1');
+                      IF V_COUNT_BANKACCOUNT > 0 THEN
+                        dbms_output.put_line('2');
+                      -- UPDATE BANG CIMAST
+
+                                 IF V_COUNT_BANKACCOUNT > 0 THEN
+                                     SELECT A.AFACCTNO, A.AFACCTID, B.CIACCTID, CFMAST.BRID INTO
+                                      V_AFACCTNO, V_AFACCTID, V_CIACCTID, V_BRID
+                                       FROM AFMAST A INNER JOIN CIMAST B ON A.afacctid = B.afacctid  INNER JOIN CFMAST ON A.CIFNO = CFMAST.CIFNO AND CFMAST.deleted = 0
+                                       WHERE A.CASHACCOUNT = VC.MASTERACCOUNTNUMBER
+                                       and b.ccycd = '00' ;
+                                 END IF;
+
+                                 IF V_COUNT = 0 AND V_COUNT_BANKACCOUNT > 0 THEN
+
+                                    SELECT COUNT(0) INTO V_COUNT_VIRTUAL_ACC FROM CIMAST A WHERE A.BANKACCOUNT = VC.VIRTUALACCOUNTNUMBER;
+                                 SELECT CITRAN_SEQ.NEXTVAL INTO V_CITRAN FROM DUAL;
+                                   IF VC.AMOUNT > 0 THEN
+
+                                     -- 4410 credit
+                                       V_COUNT := 0;
+
+                                       INSERT INTO CITRAN( TRANID ,TXDATE,TXNUM,TLTXCD,BUSDATE,STATUS,OVRSTS,BRID,TLID,CHKID,AFACCTID,
+                                            CIACCTID, CCYCD, CCYNAME,AMOUNT, AFACCTNO,DETAIL,TXDESC,CREATED_BY,CREATED_DATE   )
+                                        VALUES(V_CITRAN, V_BUSDATE,V_CITRAN,'4420',V_BUSDATE,2,0, V_BRID, '0','0',V_AFACCTID,
+                                         V_CIACCTID,'00','VND', VC.AMOUNT,V_AFACCTNO,CASE WHEN V_COUNT_VIRTUAL_ACC > 0 THEN 'Y' ELSE 'N' END ,'NHAN CHUYEN TIEN TU T24',V_SYSUSER, V_BUSDATE  );
+
+                                         UPDATE CIMAST A SET A.TRADEAMT = A.TRADEAMT + VC.AMOUNT, A.MODIFIED_DATE = SYSDATE WHERE A.BANKACCOUNT = VC.MASTERACCOUNTNUMBER;
+
+                                   ELSIF  VC.AMOUNT < 0 THEN
+                                   --4411 debit
+                                     V_COUNT := 0;
+                                     INSERT INTO CITRAN( TRANID ,TXDATE,TXNUM,TLTXCD,BUSDATE,STATUS,OVRSTS,BRID,TLID,CHKID,AFACCTID,
+                                            CIACCTID, CCYCD, CCYNAME,AMOUNT, AFACCTNO,DETAIL,TXDESC,CREATED_BY,CREATED_DATE   )
+                                        VALUES(V_CITRAN, V_BUSDATE,V_CITRAN,'4421',V_BUSDATE,2,0, V_BRID, '0','0',V_AFACCTID,
+                                     V_CIACCTID,'00','VND', ABS(VC.AMOUNT),V_AFACCTNO,CASE WHEN V_COUNT_VIRTUAL_ACC > 0 THEN 'Y' ELSE 'N' END,'RUT TIEN TIEN TU T24',V_SYSUSER, V_BUSDATE  );
+
+                                      UPDATE CIMAST A SET A.TRADEAMT = A.TRADEAMT - ABS(VC.AMOUNT), A.MODIFIED_DATE = SYSDATE WHERE A.BANKACCOUNT = VC.MASTERACCOUNTNUMBER;
+                                   END IF;
+
+                                   -- KIEM TA TAI KHOAN CAP 2
+
+                                          IF V_COUNT_VIRTUAL_ACC > 0 THEN
+
+                                                  SELECT A.AFACCTNO, A.AFACCTID, B.CIACCTID, CFMAST.BRID INTO
+                                                   V_AFACCTNO, V_AFACCTID, V_CIACCTID, V_BRID
+                                                   FROM AFMAST A INNER JOIN CIMAST B ON A.afacctid = B.afacctid  INNER JOIN CFMAST ON A.CIFNO = CFMAST.CIFNO AND CFMAST.deleted = 0
+                                                   WHERE A.CASHACCOUNT = VC.VIRTUALACCOUNTNUMBER
+                                                   and b.ccycd = '00' ;
+
+                                                   IF VC.AMOUNT > 0 THEN
+                                                 -- 4410 credit
+
+                                                   INSERT INTO CITRANDTL(TRANDTLID, TRANID , STATUS,AFACCTID,
+                                                        CIACCTID, CCYCD, CCYNAME,AMOUNT, AFACCTNO,CREATED_BY,CREATED_DATE   )
+                                                    VALUES(CITRANDTL_SEQ.NEXTVAL,  V_CITRAN, 2,  V_AFACCTID,
+                                                     V_CIACCTID,'00','VND', VC.AMOUNT,V_AFACCTNO, V_SYSUSER, V_BUSDATE  );
+
+                                                     UPDATE CIMAST A SET A.TRADEAMT = A.TRADEAMT + VC.AMOUNT, A.MODIFIED_DATE = SYSDATE WHERE A.BANKACCOUNT = VC.VIRTUALACCOUNTNUMBER;
+
+                                               ELSIF  VC.AMOUNT < 0 THEN
+                                               --4411 debit
+
+                                                  INSERT INTO CITRANDTL(TRANDTLID, TRANID , STATUS,AFACCTID,
+                                                        CIACCTID, CCYCD, CCYNAME,AMOUNT, AFACCTNO,CREATED_BY,CREATED_DATE   )
+                                                    VALUES(CITRANDTL_SEQ.NEXTVAL,  V_CITRAN, 2,  V_AFACCTID,
+                                                     V_CIACCTID,'00','VND', VC.AMOUNT,V_AFACCTNO, V_SYSUSER, V_BUSDATE  );
+
+                                                  UPDATE CIMAST A SET A.TRADEAMT = A.TRADEAMT - ABS(VC.AMOUNT), A.MODIFIED_DATE = SYSDATE WHERE A.BANKACCOUNT = VC.VIRTUALACCOUNTNUMBER;
+                                               END IF;
+                                          END IF;
+
+                                 END IF;
+                       ELSIF V_COUNT_BANKACCOUNT_EXT > 0 THEN
+                  dbms_output.put_line('3');
+                                    SELECT AFMAST.AFACCTNO, AFMAST.AFACCTID, B.CIACCTID, NVL(CFMAST.BRID,PKG_COMMON.C_BRID_DEFAULT ) INTO
+                                          V_AFACCTNO, V_AFACCTID, V_CIACCTID, V_BRID
+                                            FROM CIMAST_EXT B
+                                            INNER JOIN AFMAST ON B.AFACCTID  = AFMAST.AFACCTID
+                                            LEFT JOIN CFMAST ON AFMAST.CIFNO = CFMAST.CIFNO AND CFMAST.deleted = 0
+                                           WHERE B.BANKACCOUNT = VC.MASTERACCOUNTNUMBER;
+
+                                   IF V_COUNT = 0 AND V_COUNT_BANKACCOUNT_EXT > 0 THEN
+                  dbms_output.put_line('4');
+                                        SELECT COUNT(0) INTO V_COUNT_VIRTUAL_ACC FROM CIMAST_EXT A WHERE A.BANKACCOUNT = VC.masteraccountnumber;
+                                     SELECT CITRAN_SEQ.NEXTVAL INTO V_CITRAN FROM DUAL;
+                                       IF VC.AMOUNT > 0 THEN
+                                         -- 4410 credit
+                                           V_COUNT := 0;
+
+                                           INSERT INTO CITRAN_EXT( TRANID ,TXDATE,TXNUM,TLTXCD,BUSDATE,STATUS,OVRSTS,BRID,TLID,CHKID,AFACCTID,
+                                                CIACCTID, CCYCD, CCYNAME,AMOUNT, AFACCTNO,DETAIL,TXDESC,CREATED_BY,CREATED_DATE , BANKACCOUNT  )
+                                            VALUES(V_CITRAN, V_BUSDATE,V_CITRAN,'4420',V_BUSDATE,2,0, V_BRID, '0','0',V_AFACCTID,
+                                             V_CIACCTID,'00','VND', VC.AMOUNT,V_AFACCTNO,CASE WHEN V_COUNT_VIRTUAL_ACC > 0 THEN 'Y' ELSE 'N' END ,'NHAN CHUYEN TIEN TU T24',V_SYSUSER, V_BUSDATE, VC.MASTERACCOUNTNUMBER  );
+
+                                             UPDATE CIMAST_EXT A SET A.TRADEAMT = A.TRADEAMT + VC.AMOUNT, A.MODIFIED_DATE = SYSDATE WHERE A.BANKACCOUNT = VC.MASTERACCOUNTNUMBER;
+
+                                       ELSIF  VC.AMOUNT < 0 THEN
+                                       --4411 debit
+                                         V_COUNT := 0;
+                                         INSERT INTO CITRAN_EXT( TRANID ,TXDATE,TXNUM,TLTXCD,BUSDATE,STATUS,OVRSTS,BRID,TLID,CHKID,AFACCTID,
+                                                CIACCTID, CCYCD, CCYNAME,AMOUNT, AFACCTNO,DETAIL,TXDESC,CREATED_BY,CREATED_DATE, BANKACCOUNT   )
+                                            VALUES(V_CITRAN, V_BUSDATE,V_CITRAN,'4421',V_BUSDATE,2,0, V_BRID, '0','0',V_AFACCTID,
+                                         V_CIACCTID,'00','VND', ABS(VC.AMOUNT),V_AFACCTNO,CASE WHEN V_COUNT_VIRTUAL_ACC > 0 THEN 'Y' ELSE 'N' END,'RUT TIEN TIEN TU T24',V_SYSUSER, V_BUSDATE, VC.MASTERACCOUNTNUMBER  );
+
+                                          UPDATE CIMAST_EXT A SET A.TRADEAMT = A.TRADEAMT - ABS(VC.AMOUNT), A.MODIFIED_DATE = SYSDATE WHERE A.BANKACCOUNT = VC.MASTERACCOUNTNUMBER;
+
+                                       END IF;
+                                     END IF;
+                      END IF;
+
+
+
+
+
+
+                         UPDATE   VPB_MESSAGE A  SET A.STATUS = 'P',a.BUSDATE = V_BUSDATE WHERE A.ID = VC.ID;
+
+                  EXCEPTION
+                    WHEN OTHERS THEN
+                         PKG_LOG.LOGMSG('
+                          TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE  || ' SQLERRM:' ||SUBSTR(SQLERRM,1,500)) ;
+                             PKG_LOG.LOGMSG('PROC_MESSAGE_PROCESS:error ID' || vc.ID);
+                         ROLLBACK;
+                            UPDATE   VPB_MESSAGE A  SET A.STATUS = 'E'  WHERE A.ID = VC.ID;
+                             p_return := '-1';
+                     END;
+
+     END LOOP;
+    COMMIT;
+
+  EXCEPTION
+    WHEN OTHERS THEN
+         PKG_LOG.LOGMSG(' TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE  || ' SQLERRM:' ||SUBSTR(SQLERRM,1,500)) ;
+         ROLLBACK;
+        p_return := '-1';
+    RETURN;
+END;
+
+
+END;
+/

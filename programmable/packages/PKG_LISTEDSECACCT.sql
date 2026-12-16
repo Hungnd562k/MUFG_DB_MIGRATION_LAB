@@ -1,0 +1,143 @@
+CREATE OR REPLACE PACKAGE                             pkg_listedsecacct
+  IS
+  ---------------------------------------------------------------
+-- Danh rieng cho tai khoan giao dich chung khoan niem yet
+-- >> tra cuu so du tien, chung khoan tren online trading
+---------------------------------------------------------------
+
+  PROCEDURE PRC_BALANCEBY_ACCT_DATE
+    (
+        P_AFACCTNO IN VARCHAR2,
+        P_TXDATE IN VARCHAR2,
+        P_CURSOR_CI OUT PKG_REPORT.REF_CURSOR,
+        P_CURSOR_SE OUT PKG_REPORT.REF_CURSOR
+    );
+
+  PROCEDURE PRC_CHANGEPASS
+    (
+        P_AFACCTNO IN VARCHAR2,
+        P_PASSWORD IN VARCHAR2,
+        P_RETURN OUT NUMBER
+    );
+
+    PROCEDURE PRC_RESETPASS
+    (
+        P_AFACCTNO IN VARCHAR2,
+        P_PASSWORD IN VARCHAR2,
+        P_TELLERID IN VARCHAR2, --USERONLINE.MODIFIEDBY VARCHAR
+        P_RETURN OUT NUMBER
+    );
+
+    PROCEDURE PRC_GETAF_BYAFACCTNO
+    (
+        P_AFACCTNO IN VARCHAR2,
+        P_CURSOR OUT PKG_REPORT.REF_CURSOR
+    );
+
+END;
+/
+
+CREATE OR REPLACE PACKAGE BODY                             pkg_listedsecacct
+IS
+---------------------------------------------------------------
+-- Danh rieng cho tai khoan giao dich chung khoan niem yet
+-- >> tra cuu so du tien, chung khoan tren online trading
+---------------------------------------------------------------
+
+   PROCEDURE PRC_BALANCEBY_ACCT_DATE
+    (
+        P_AFACCTNO IN VARCHAR2,
+        P_TXDATE IN VARCHAR2,
+        P_CURSOR_CI OUT PKG_REPORT.REF_CURSOR,
+        P_CURSOR_SE OUT PKG_REPORT.REF_CURSOR
+    )
+    IS
+   BEGIN
+       OPEN P_CURSOR_CI FOR
+            SELECT * FROM V_CIMASTS C WHERE C.HISTDATE = TO_DATE(P_TXDATE, 'DD/MM/YYYY') AND C.AFACCTID IN (SELECT AFACCTID FROM AFMAST A WHERE A.AFACCTNO  = P_AFACCTNO AND A.STATUS = 2 AND NVL(A.DELETED, 0) = 0);
+
+       OPEN P_CURSOR_SE FOR
+            SELECT SE.SYMBOL, SI.BASICPRICE, S.*, 
+                ( NVL(S.TRADEQTTY, 0)  + NVL(S.RESTRICTEDQTTY, 0) + NVL(S.SECUREDQTTY, 0) + NVL(S.BLOCKEDQTTY, 0) + NVL(S.RECEIVINGQTTY, 0) + NVL(S.NETTINGQTTY, 0) + NVL(S.CAQTTY, 0) + NVL(S.otherrefqtty,0) ) TOTAL_QTTY,
+                ( NVL(S.TRADEQTTY, 0)  + NVL(S.RESTRICTEDQTTY, 0) + NVL(S.SECUREDQTTY, 0) + NVL(S.BLOCKEDQTTY, 0) + NVL(S.RECEIVINGQTTY, 0) + NVL(S.NETTINGQTTY, 0) + NVL(S.CAQTTY, 0) + NVL(S.otherrefqtty,0) ) * nvl( SI.BASICPRICE, 0) + NVL(S.ASSETVALUE, 0) TOTAL_VALUE
+            FROM V_SEMASTS S
+                INNER JOIN SECURITIES SE ON S.SECID = SE.SECID AND SE.DELETED = 0 AND SE.STATUS = 'A'
+                LEFT JOIN SECURITIES_INFO SI ON SI.SECID = S.SECID
+            WHERE S.HISTDATE = TO_DATE(P_TXDATE, 'DD/MM/YYYY') AND S.AFACCTID IN (SELECT AFACCTID FROM AFMAST A WHERE A.AFACCTNO  = P_AFACCTNO AND A.STATUS = 2 AND NVL(A.DELETED, 0) = 0)
+                AND ( NVL(S.TRADEQTTY, 0)  + NVL(S.RESTRICTEDQTTY, 0) + NVL(S.SECUREDQTTY, 0) + NVL(S.BLOCKEDQTTY, 0) + NVL(S.RECEIVINGQTTY, 0) + NVL(S.NETTINGQTTY, 0) + NVL(S.CAQTTY, 0) + NVL(S.otherrefqtty,0) ) > 0;
+
+   EXCEPTION WHEN OTHERS THEN
+        PKG_LOG.LOGMSG(' TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE  || ' SQLERRM:' ||SUBSTR(SQLERRM,1,500)) ;
+        RAISE;
+   END;
+
+
+     PROCEDURE PRC_CHANGEPASS
+    (
+        P_AFACCTNO IN VARCHAR2,
+        P_PASSWORD IN VARCHAR2,
+        P_RETURN OUT NUMBER
+    )IS
+
+   BEGIN
+        P_RETURN := 0;
+    -- TK CK niem yet online co username, email = afmast.afacctno
+       UPDATE USERONLINE U SET U.PASSWORD = P_PASSWORD
+        WHERE U.USERNAME = P_AFACCTNO AND U.EMAIL = P_AFACCTNO AND NVL(U.DELETED, 0) = 0
+            AND U.STATUS = 'A' AND NVL(U.ISSUERTYPE, 'N') = 'N';
+        RETURN;
+   EXCEPTION WHEN OTHERS THEN
+        P_RETURN := -1;
+        PKG_LOG.LOGMSG(' TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE  || ' SQLERRM:' ||SUBSTR(SQLERRM,1,500)) ;
+        RAISE;
+   END;
+
+     PROCEDURE PRC_RESETPASS
+    (
+        P_AFACCTNO IN VARCHAR2,
+        P_PASSWORD IN VARCHAR2,
+        P_TELLERID IN VARCHAR2, --USERONLINE.MODIFIEDBY VARCHAR
+        P_RETURN OUT NUMBER
+    )IS
+        V_COUNT NUMBER  := 0;
+   BEGIN
+        P_RETURN := 0;
+
+        --xem co user afmast moi reset
+        SELECT COUNT(0) INTO V_COUNT FROM AFMAST A INNER JOIN CFMAST C ON A.CIFNO = C.CIFNO AND NVL(A.DELETED, 0) = 0 AND NVL(C.DELETED, 0) = 0 AND A.STATUS = 2 AND C.STATUS = 'A'
+            WHERE A.AFACCTNO = P_AFACCTNO AND NVL(A.ISINTENAL, 0) = 0;
+
+        IF V_COUNT > 0 THEN
+            -- TK CK niem yet online co username, email = afmast.afacctno
+           UPDATE USERONLINE U SET U.PASSWORD = P_PASSWORD
+            WHERE U.USERNAME = P_AFACCTNO AND U.EMAIL = P_AFACCTNO AND NVL(U.DELETED, 0) = 0
+                AND U.STATUS = 'A' AND NVL(U.ISSUERTYPE, 'N') = 'N';
+        ELSE
+            P_RETURN := -2;
+        END IF;
+        RETURN;
+   EXCEPTION WHEN OTHERS THEN
+        P_RETURN := -1;
+        PKG_LOG.LOGMSG(' TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE  || ' SQLERRM:' ||SUBSTR(SQLERRM,1,500)) ;
+        RAISE;
+   END;
+
+    PROCEDURE PRC_GETAF_BYAFACCTNO
+    (
+        P_AFACCTNO IN VARCHAR2,
+        P_CURSOR OUT PKG_REPORT.REF_CURSOR
+    )
+    IS
+   BEGIN
+       OPEN P_CURSOR FOR
+            SELECT C.IDCARDNO, A.AFNAME, A.AFACCTID, A.AFACCTNO FROM AFMAST A INNER JOIN CFMAST C ON A.CIFNO = C.CIFNO AND NVL(A.DELETED, 0) = 0 AND NVL(C.DELETED, 0) = 0 AND A.STATUS = 2 AND C.STATUS = 'A'
+            WHERE A.AFACCTNO = P_AFACCTNO AND NVL(A.ISINTENAL, 0) = 0;
+
+   EXCEPTION WHEN OTHERS THEN
+        PKG_LOG.LOGMSG(' TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE  || ' SQLERRM:' ||SUBSTR(SQLERRM,1,500)) ;
+        RAISE;
+   END;
+
+
+END;
+/

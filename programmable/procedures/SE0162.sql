@@ -1,0 +1,38 @@
+CREATE OR REPLACE PROCEDURE                             se0162
+   (
+    PV_REFCURSOR IN OUT PKG_REPORT.REF_CURSOR,
+   OPT IN VARCHAR2,
+   BRID IN VARCHAR2,
+   P_TXDATE IN VARCHAR2
+     )
+     IS
+    V_COUNT_DATA NUMBER DEFAULT 0;
+BEGIN
+
+   PKG_SE0062.SE0162(PV_REFCURSOR, OPT,  BRID, P_TXDATE, V_COUNT_DATA, 1);
+
+   IF V_COUNT_DATA = 0 THEN
+       OPEN PV_REFCURSOR FOR
+    SELECT
+    '0'  SECID  ,
+    ''  SYMBOL  ,
+     '0'  CRR_QTTY  ,
+      '0' CRR_VALUE  ,
+      '0'  BUY_QTTY  ,
+       '0'  BUY_VALUE  ,
+       '0'  SELL_QTTY  ,
+        '0'  SELL_VALUE  ,
+         '0'  STT
+    FROM dual;
+   ELSE
+     PKG_SE0062.SE0162(PV_REFCURSOR, OPT,  BRID, P_TXDATE, V_COUNT_DATA);
+   END IF;
+
+
+
+EXCEPTION
+   WHEN OTHERS
+   THEN
+     RAISE;
+END; -- Procedure
+/

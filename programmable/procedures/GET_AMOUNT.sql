@@ -1,0 +1,37 @@
+CREATE OR REPLACE PROCEDURE                             get_amount(
+    P_BALANCE   IN NUMBER,
+    P_EXRATE      IN NUMBER,
+    P_AMPLITUDE       IN NUMBER,
+     P_OPTION       IN NUMBER,
+    PV_AMOUNT    OUT   NUMBER
+)
+AS
+
+
+BEGIN
+   --RETURN -1: loi
+   --RETURN
+
+   --GAN GIA TRI
+
+
+
+    IF (P_OPTION = 1) THEN --tinh tong tien
+        PV_AMOUNT := (P_BALANCE*P_EXRATE*1000*P_AMPLITUDE)/100;
+    END IF;
+    IF (P_OPTION = 2) THEN --tinh tien HOLD
+        PV_AMOUNT := (P_BALANCE*100)/(P_EXRATE*1000*P_AMPLITUDE);
+    END IF;
+     IF (P_OPTION = 3) THEN
+        PV_AMOUNT := (P_BALANCE * 100)/(P_EXRATE*1000*P_AMPLITUDE);
+    END IF;
+
+--PV_AMOUNT:= ROUND((PV_AMOUNT * POWER(10,2)) / (POWER(10,2)),2);
+   RETURN;
+EXCEPTION
+   WHEN OTHERS
+   THEN
+      PV_AMOUNT:=0;
+      RETURN ;
+END;
+/

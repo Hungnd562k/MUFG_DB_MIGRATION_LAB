@@ -1,0 +1,7 @@
+{
+  "appVersion": "4.1230.1",
+  "minDbVersion": null,
+  "releaseNotes": "Baseline metadata schema MUFG_DSB (sequences, tables, indexes, views, types, functions, procedures, packages, triggers)",
+  "createdAt": "2026-12-16T23:45:00+07:00",
+  "gitBranch": "main"
+}

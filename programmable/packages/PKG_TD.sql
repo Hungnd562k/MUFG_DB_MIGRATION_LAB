@@ -1,0 +1,33 @@
+CREATE OR REPLACE PACKAGE                             pkg_td
+  IS
+ PROCEDURE PROC_GET_ALLCODE_BY_CD
+(
+ P_CDTYPE IN VARCHAR2,
+ P_CDNAME IN VARCHAR2,
+ P_CURSOR OUT PKG_REPORT.REF_CURSOR
+);
+
+END;
+/
+
+CREATE OR REPLACE PACKAGE BODY                             pkg_td
+IS
+
+PROCEDURE PROC_GET_ALLCODE_BY_CD
+(
+ P_CDTYPE IN VARCHAR2,
+ P_CDNAME IN VARCHAR2,
+ P_CURSOR OUT PKG_REPORT.REF_CURSOR
+)
+IS
+ BEGIN
+ PKG_LOG.LOGMSG(' CODE: success P_CDTYPE ' || P_CDTYPE || 'P_CDNAME ' || P_CDNAME) ;
+  OPEN P_CURSOR FOR  SELECT a.cdtype, a.cdname, a.cdval, a.en_cdcontent, a.vn_cdcontent,
+        a.lstodr, a.cduser from allcode a where a.cdtype = P_CDTYPE and a.cdname = P_CDNAME;
+  EXCEPTION WHEN OTHERS THEN
+    PKG_LOG.LOGMSG(' TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE  || ' SQLERRM:' ||SUBSTR(SQLERRM,1,500)) ;
+    ROLLBACK;
+    RAISE;
+ END;
+END;
+/

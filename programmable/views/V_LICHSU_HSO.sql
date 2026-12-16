@@ -1,0 +1,38 @@
+CREATE OR REPLACE FORCE VIEW "V_LICHSU_HSO" AS
+select STT,EXORDERID, GHICHU,VN_CDCONTENT DIENGIAI,to_char(UPDATE_TIME,'DD/MM/YYYY') TXDATE,to_char(UPDATE_TIME,'hh:mm:ss') txtime, email
+
+from (
+
+select 0 STT, EXORDERID,'' GHICHU,ALLCODE.VN_CDCONTENT,A.UPDATE_TIME,v_tlprofile.EMAIL  from ts_iod_profiles_detail A
+
+INNER JOIN ALLCODE ON ALLCODE.cdval=PSTATUS AND CDNAME='FILE_STATUS' AND CDTYPE='TS_IOD'
+
+INNER JOIN v_tlprofile ON TLID= A.update_by
+
+where PSTATUS ='00'
+
+UNION ALL
+
+select 1 STT, EXORDERID,'Ki?m tra h? s?' GHICHU,ALLCODE.VN_CDCONTENT,A.UPDATE_TIME,v_tlprofile.EMAIL  from ts_iod_profiles_detail A
+
+INNER JOIN ALLCODE ON ALLCODE.cdval=PSTATUS AND CDNAME='FILE_STATUS' AND CDTYPE='TS_IOD'
+
+INNER JOIN v_tlprofile ON TLID= A.update_by
+
+where PSTATUS NOT IN ('00','98')
+
+UNION ALL
+
+select 97 STT,EXORDERID,'Hoan t?t ki?m tra h? s?' GHICHU,ALLCODE.VN_CDCONTENT,A.UPDATE_TIME,v_tlprofile.EMAIL  from ts_iod_profiles_detail A
+
+INNER JOIN ALLCODE ON ALLCODE.cdval=PSTATUS AND CDNAME='FILE_STATUS' AND CDTYPE='TS_IOD'
+
+INNER JOIN v_tlprofile ON TLID= A.update_by
+
+where PSTATUS ='98'
+ 
+
+ 
+
+)
+;

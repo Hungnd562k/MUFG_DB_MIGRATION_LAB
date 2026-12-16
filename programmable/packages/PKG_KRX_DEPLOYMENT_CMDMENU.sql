@@ -1,0 +1,230 @@
+CREATE OR REPLACE PACKAGE                                                                     pkg_krx_deployment_cmdmenu
+  IS
+  PROCEDURE PROC_DEPLOY(p_env IN VARCHAR2 DEFAULT '');
+
+END;
+/
+
+CREATE OR REPLACE PACKAGE BODY pkg_krx_deployment_cmdmenu
+IS
+ PROCEDURE PROC_DEPLOY(p_env IN VARCHAR2 DEFAULT '') IS
+  BEGIN
+
+    PKG_LOG.LOG_DEPLOY(' pkg_krx_deployment_cmdmenu.PROC_DEPLOY');
+     delete FROM CMDMENU WHERE CMDID IN ('03050500','03050600','03260000','03260100','03260200','03260300');
+INSERT INTO CMDMENU
+VALUES('03050500','03050000',3,'Y','T','SE03250100','SE','2331','SE_UPLOAD','Cầm cố nhiều mã chứng khoán','YYYYYYYYYY',NULL,0,3,'NOC,MAKER,CHECKER,ADMIN,CUSTOMER','0,1,2,3,4');
+INSERT INTO CMDMENU
+VALUES('03050600','03050000',3,'Y','S','SE03250400','SE','MORTAGES_REJ_OR_COM','SE_UPLOAD','Hoàn tất cầm cố nhiều mã chứng khoán','YYYYYYYYYY',NULL,0,3,'NOC,MAKER,CHECKER,ADMIN,CUSTOMER','0,1,2,3,4');
+INSERT INTO CMDMENU
+VALUES('03260000','03000000',2,'N','I','SE03260000','SE',NULL,'SE_UPLOAD','Phong tỏa/Giải tỏa nhiều chứng khoán','YNNNNYYYYY',NULL,0,3,'NOC,MAKER,CHECKER,ADMIN,CUSTOMER','0,1,2,3,4');
+INSERT INTO CMDMENU
+VALUES('03260100','03260000',3,'Y','T','SE03260100','SE','2250','Blocking temporarily seized securities','Phong tỏa chứng khoán tạm giữ','YNYYYYYYYY',NULL,0,3,'NOC,MAKER,CHECKER,ADMIN,CUSTOMER','0,1,2,3,4');
+INSERT INTO CMDMENU
+VALUES('03260200','03260000',3,'Y','S','SE03260200','SE','2352','Release of temporarily held securities','Giải tỏa chứng khoán tạm giữ','YYYYYYYYYY',NULL,0,3,'NOC,MAKER,CHECKER,ADMIN,CUSTOMER','0,1,2,3,4');
+INSERT INTO CMDMENU
+VALUES('03260300','03260000',3,'Y','S','SE03260300','SE','BLO_RELEASE_REJ_COM','Complete freezing of temporarily held securities','Hoàn tất phong toả chứng khoán tạm giữ','YYYYYYYYYY',NULL,1,3,'NOC,MAKER,CHECKER,ADMIN,CUSTOMER','0,1,2,3,4');
+
+
+delete FROM CMDMENU a WHERE a.CMDID IN (
+    '18000000',
+    '18000001',
+    '18000003',
+    '18000004',
+    '18000005',
+    '18000007',
+    '18000008',
+    '18000009',
+    '18000010',
+    '06021103',
+    '18000006',
+    '06220500'
+    );
+
+    INSERT INTO CMDMENU
+VALUES('06021103','06020000',3,'Y','S','OD06021103','OD','OD_ALLOCATION_TPRL','OD_ALLOCATION_TPRL','Phân bổ lệnh khớp TKC2 TPRL','YYYYYYYYYY',NULL,1,3,'ADMIN,MAKER,','MAKER,CHECKER');
+INSERT INTO CMDMENU
+VALUES('06220500','06220000',3,'Y','S','OD006220500','OD','FINTRANSIN_TPRL','FINTRANSIN_TPRL','Tra cứu thông báo KQGD TPRL nhận từ VSD','YNYNNYYYYY',NULL,0,3,'ADMIN,CHECKER,MAKER,','MAKER,CHECKER');
+INSERT INTO CMDMENU
+VALUES('18000000','01000000',2,'N','P','SA18000000','SA',NULL,'Tra cứu thông tin khác','Tra cứu thông tin khác','YYYYYYYYYY',NULL,0,3,'ADMIN,MAKER','MAKER_TSHT,MAKER_DVKH,MAKER_TT,MAKER_THQ_TP,CHECKER_QL,VIEWER_KSHT,IT_OPS');
+INSERT INTO CMDMENU
+VALUES('18000001','18000000',3,'Y','A','SA18000001','SA','INQ_HELFER','Tra cứu log','Tra cứu log','YNNNNYYNNN',NULL,0,3,'ADMIN,CHECKER','MAKER_TSHT,MAKER_DVKH,MAKER_TT,MAKER_THQ_TP,CHECKER_QL,VIEWER_KSHT,IT_OPS');
+INSERT INTO CMDMENU
+VALUES('18000003','18000000',3,'Y','I','SA001070001','SA','TRANSVSD_IN_SEARCH_TPRL','VSD trans in search','Tra cứu giao dịch VSD trả về','YNYNNYYYYY',NULL,0,3,'MAKER_TSHT,MAKER,CHECKER,ADMIN,IT_OPS',NULL);
+INSERT INTO CMDMENU
+VALUES('18000004','18000000',2,'Y','I','SA01120000','SA','FINTRANIN_TPRL','Responsive MT Messages From VSD','Tra cứu nội dung diện nghiệp vụ nhận từ VSD','YNYNNYYYYY',NULL,0,3,'MAKER_TSHT,MAKER,CHECKER,ADMIN,IT_OPS','MAKER_TSHT,MAKER,CHECKER,ADMIN');
+INSERT INTO CMDMENU
+VALUES('18000005','18000000',2,'Y','I','SA01130000','SA','FINTRANSINVSD_TPRL','Announcement MT Messages from VSD','Tra cứu nội dung diện thông báo nhận từ VSD','YNYNNYYYYY',NULL,0,3,'MAKER_TSHT,MAKER,CHECKER,ADMIN,IT_OPS','MAKER_TSHT,MAKER,CHECKER,ADMIN');
+INSERT INTO CMDMENU
+VALUES('18000006','18000000',2,'Y','I','SA01140000','SA','FINTRANSOUT_TPRL','Request MT Messages To VSD','Tra cứu nội dung điện gửi lên VSD','YNYNNYYYYY',NULL,0,3,'MAKER_TSHT,MAKER,CHECKER,ADMIN,IT_OPS','MAKER_TSHT,MAKER,CHECKER,ADMIN');
+INSERT INTO CMDMENU
+VALUES('18000007','18000000',3,'Y','I','SA001070002','SA','TRANSVSD_OUT_SEARCH_TPRL','VSD trans out search','Tra cứu giao dịch gửi lên VSD','YNYNNYYYYY',NULL,1,3,'MAKER_TSHT,MAKER,CHECKER,ADMIN,IT_OPS',NULL);
+INSERT INTO CMDMENU
+VALUES('18000008','18000000',3,'Y','I','SA001070003','SA','VSDNOTICE_SEARCH_TPRL','Search notice from VSD','Tra cứu thông báo từ VSD','YNYNNYYYYY',NULL,1,3,'MAKER_TSHT,MAKER,CHECKER,ADMIN,IT_OPS',NULL);
+INSERT INTO CMDMENU
+VALUES('18000009','18000000',2,'Y','R','SA001090000','SA','REPORT_TO_VSD_TPRL','Report sent to VSD','Báo cáo gửi lên VSD','YNYNNYYYYY',NULL,0,3,'MAKER_TSHT,MAKER,CHECKER,ADMIN,IT_OPS','MAKER_TSHT,MAKER,CHECKER,ADMIN');
+INSERT INTO CMDMENU
+VALUES('18000010','18000000',2,'Y','S','SA001100000','SA','LIST_EXCHANG_INFO_TPRL','List of exchange infor with VSD','Danh sách thông tin trao đổi VSD','YNYNNYYYYY',NULL,0,3,'MAKER_TSHT,MAKER,CHECKER,ADMIN,IT_OPS','MAKER_TSHT,MAKER,CHECKER,ADMIN,IT_OPS');
+
+
+delete FROM CMDMENU a WHERE a.CMDID IN (
+    '02020700'
+    );
+
+    INSERT INTO CMDMENU
+VALUES('02020700','02020000',3,'Y','M','CF002020700','CF','ACCOUNTLINKREQ','Account Link Management','Quản lý liên kết tài khoản','YYYYYYYYYY',NULL,0,3,'MAKER,CHECKER,ADMIN',NULL);
+
+
+delete FROM CMDMENU a WHERE a.CMDID IN (
+    '10271000',
+    '10270000',
+    '10200000',
+    '10230000',
+    '10210000',
+    '10250000',
+    '10220000',
+    '10240000',
+    '10260000'
+    );
+
+    INSERT INTO CMDMENU
+VALUES('10200000',NULL,1,'Y','P','CS10200000','CS',NULL,'Escrow','Ký quỹ','YYYYYYYYYY',NULL,0,3,'MAKER,CHECKER,ADMIN',NULL);
+INSERT INTO CMDMENU
+VALUES('10210000','10200000',2,'Y','T','CS10210000','CS','CSTRAN_RDWD','Request deposit withdrawal','Đề nghị rút ký quỹ','YYYNNYYYYY',NULL,1,3,'MAKER,CHECKER,ADMIN',NULL);
+INSERT INTO CMDMENU
+VALUES('10220000','10200000',2,'Y','T','CS10220000','CS','CSTRAN_RDTF','Request a deposit transfer','Yêu cầu điều chuyển tiền ký quỹ','YYYNNYYYYY',NULL,1,3,'MAKER,CHECKER,ADMIN',NULL);
+INSERT INTO CMDMENU
+VALUES('10230000','10200000',2,'Y','M','CS10230000','CS','OBLIGATIONCONFIRM','Margin Obligation Confirm','Thực hiện xác nhận nghĩa vụ ký quỹ','YNNYNYYYYY',NULL,1,3,'MAKER,CHECKER,ADMIN',NULL);
+INSERT INTO CMDMENU
+VALUES('10240000','10200000',2,'Y','T','CS10240000','CS','CSTRAN_RPTF','Request payment transfer','Yêu cầu điều chuyển tiền thanh toán','YYYNNYYYYY',NULL,1,3,'MAKER,CHECKER,ADMIN',NULL);
+INSERT INTO CMDMENU
+VALUES('10250000','10200000',2,'Y','A','CS10250000','CS','CSTRAN_APRV','Browse deposit information','Duyệt giao dịch phân hệ ký quỹ','YYYYYYYYYY',NULL,0,3,'MAKER,CHECKER,ADMIN',NULL);
+INSERT INTO CMDMENU
+VALUES('10260000','10200000',2,'Y','S','CS10260000','CS','TRANSACTIONCONFIRM','Perform margin transaction confirmation','Thực hiện xác nhận giao dịch','YNNYNYYYYY',NULL,0,3,'MAKER,CHECKER,ADMIN',NULL);
+INSERT INTO CMDMENU
+VALUES('10270000','10200000',2,'Y','S','CS10270000','CS',NULL,'Look up information','Tra cứu thông tin','YYYYYYYYYY',NULL,0,3,'MAKER,CHECKER,ADMIN',NULL);
+INSERT INTO CMDMENU
+VALUES('10271000','10270000',3,'Y','I','CS10271000','CS','CSTRAN_CF_INQ','Look up information','Tra cứu xác nhận giao dịch ký quỹ','YNNNNYYYYY',NULL,0,3,'MAKER,CHECKER,ADMIN',NULL);
+
+     delete from CMDMENU s where s.cmdid in ('02010600','02010700','02010800','02010900','02011000','02020700');
+     INSERT INTO CMDMENU
+VALUES('02010600','02010000',3,'Y','M','02010600','CF','1201','issue transaction code for individual foreign investors','Cấp mã GDNDTNN cá nhân','YYYNNYYYYY',NULL,0,3,'MAKER,CHECKER,ADMIN',NULL);
+INSERT INTO CMDMENU
+VALUES('02010700','02010000',3,'Y','M','02010700','CF','1202','issue transaction code for organization foreign investors','Cấp mã GDNDTNN tổ chức','YYYNNYYYYY',NULL,0,3,'MAKER,CHECKER,ADMIN',NULL);
+INSERT INTO CMDMENU
+VALUES('02010800','02010000',3,'Y','M','02010800','CF','1203','List of foreign investors','Danh sách NĐTNN','YNYYNYYYYY',NULL,1,3,'MAKER,CHECKER',NULL);
+INSERT INTO CMDMENU
+VALUES('02010900','02010000',3,'Y','M','02010900','CF','1204','Request to transfer ownership of foreign investor''s record','Yêu cầu CQSH hồ sơ NĐT nước ngoài','YYYNYYYYYY',NULL,0,3,'MAKER,CHECKER,ADMIN','0');
+INSERT INTO CMDMENU
+VALUES('02011000','02010000',3,'Y','S','02011000','CF','CANCEL_CODE_NDTNN','Cancellation of GDNDTNN code','Huỷ cấp mã GDNDTNN','YNNYNYYYYY',NULL,0,3,'MAKER,CHECKER,ADMIN','0');
+INSERT INTO CMDMENU
+VALUES('02020700','02020000',3,'Y','M','CF002020700','CF','ACCOUNTLINKREQ','Account Link Management','Quản lý liên kết tài khoản','YYYYYYYYYY',NULL,0,3,'MAKER,CHECKER,ADMIN',NULL);
+
+delete from CMDMENU s where s.objname in ('RECEIVE_SOUTWARD_SE','RECEIVE_SOUTWARD_CA');
+INSERT INTO CMDMENU
+VALUES('03040600','03040000',3,'Y','S','SE03040600','SE','RECEIVE_SOUTWARD_SE','Confirm request to receive securities from outside','Xác nhận yêu cầu nhận chứng khoán từ ngoài vào','YYYYYYYYYY',NULL,0,3,'MAKER,CHECKER,ADMIN','0');
+INSERT INTO CMDMENU
+VALUES('04030104','04030100',4,'Y','S','CA04030104','CA','RECEIVE_SOUTWARD_CA','Confirm the request to receive permissions from outside','Xác nhận yêu cầu nhận quyền từ ngoài vào','YYYYYYYYYY',NULL,0,3,'MAKER,CHECKER,ADMIN','0');
+
+delete from CMDMENU s where s.objname = '1205';
+INSERT INTO CMDMENU
+VALUES('02012000','02010000',3,'Y','M','02012000','CF','1205','Adjust the customer''''s VSD investor code','Điều chỉnh mã NĐT VSD của khách hàng','YYNNYYYYYY',NULL,0,3,'MAKER,CHECKER,ADMIN','0');
+
+delete  from CMDMENU s where s.prid = 03260000;
+INSERT INTO CMDMENU
+VALUES('03260100','03260000',3,'Y','T','SE03260100','SE','2250','Blocking temporarily seized securities','Phong tỏa chứng khoán tạm giữ','YNYYYYYYYY',NULL,0,3,'NOC,MAKER,CHECKER,ADMIN,CUSTOMER','0,1,2,3,4');
+INSERT INTO CMDMENU
+VALUES('03260200','03260000',3,'Y','S','SE03260200','SE','2352','Release of temporarily held securities','Giải tỏa chứng khoán tạm giữ','YYYYYYYYYY',NULL,0,3,'NOC,MAKER,CHECKER,ADMIN,CUSTOMER','0,1,2,3,4');
+INSERT INTO CMDMENU
+VALUES('03260300','03260000',3,'Y','S','SE03260300','SE','BLO_RELEASE_REJ_COM','Complete freezing of temporarily held securities','Hoàn tất phong toả chứng khoán tạm giữ','YYYYYYYYYY',NULL,1,3,'NOC,MAKER,CHECKER,ADMIN,CUSTOMER','0,1,2,3,4');
+
+delete FROM CMDMENU WHERE CMDID IN ('04030400','04030500','04030600','04030700','04030800','04030900');
+INSERT INTO CMDMENU
+VALUES('04030400','04030000',3,'Y','T','CA04030400','CA','3343','register TRANFER BOND TO SHARE','Đăng ký chuyển đổi trái phiếu sang cổ phiếu','YYYYYYYYYY',NULL,0,3,'ADMIN,MAKER,','MAKER_THQ_TP');
+INSERT INTO CMDMENU
+VALUES('04030500','04030000',3,'Y','S','CA04030500','CA','3346','List of investors registering to convert TP to VSD','Gửi danh sách NĐT đăng ký chuyển đổi TP lên VSD','YYYYYYYYYY',NULL,0,3,'ADMIN,MAKER,','MAKER_THQ_TP');
+INSERT INTO CMDMENU
+VALUES('04030600','04030000',3,'Y','S','CA04030600','CA','3344','Cancer BOOK TRANFER BOND TO SHARE','Hủy đăng ký chuyển đổi trái phiếu sang cổ phiếu','YYYYYYYYYY',NULL,0,3,'ADMIN,MAKER,','MAKER_THQ_TP');
+INSERT INTO CMDMENU
+VALUES('04030700','04030000',3,'Y','T','CA04030700','CA','3345','Register to sell bonds','Đăng ký thực hiện quyền mua lại trái phiếu','YYYYYYYYYY',NULL,0,3,'ADMIN,MAKER,','MAKER_THQ_TP');
+INSERT INTO CMDMENU
+VALUES('04030800','04030000',3,'Y','S','CA04030800','CA','3347','List of investors registering to convert Bond to VSD','Gửi danh sách NĐT đăng ký thực hiện quyền mua lại TP lên VSD','YYYYYYYYYY',NULL,0,3,'ADMIN,MAKER,','MAKER_THQ_TP');
+INSERT INTO CMDMENU
+VALUES('04030900','04030000',3,'Y','S','CA04030900','CA','3348','Cancel the registration to exercise the right to repurchase bonds','Hủy đăng ký thực hiện quyền mua lại trái phiếu','YYYYYYYYYY',NULL,0,3,'ADMIN,MAKER,','MAKER_THQ_TP');
+
+delete FROM  CMDMENU WHERE CMDID IN ('04030401','04030402','04030403','04030404','04030405','04030406');
+INSERT INTO CMDMENU
+VALUES('04030401','04030400',4,'Y','T','CA04030401','CA','3343','Register To Convert Bonds Into Stocks','Đăng ký chuyển đổi trái phiếu sang cổ phiếu, chuyển đổi cổ phiếu thành cổ phiếu','YYYYYYYYYY',NULL,0,3,'MAKER,CHECKER,ADMIN','MAKER,CHECKER,ADMIN');
+INSERT INTO CMDMENU
+VALUES('04030402','04030400',4,'Y','S','CA04030402','CA','3344','Cancer Book Tranfer Bond To Share','Hủy đăng ký chuyển đổi trái phiếu sang cổ phiếu','YYYYYYYYYY',NULL,1,0,'MAKER,CHECKER,ADMIN','MAKER,CHECKER,ADMIN');
+INSERT INTO CMDMENU
+VALUES('04030403','04030400',4,'Y','T','CA04030403','CA','3394','Register To Convert Bonds Into Money','Đăng ký chuyển đổi trái phiếu thành tiền / Giảm vốn theo nhu cầu NĐT','YYYYYYYYYY',NULL,0,3,'MAKER,CHECKER,ADMIN','MAKER,CHECKER,ADMIN');
+INSERT INTO CMDMENU
+VALUES('04030404','04030400',4,'Y','S','CA04030404','CA','3395','Cancer Book Tranfer Bond To Money','Hủy đăng ký chuyển đổi trái phiếu thành tiền / Giảm vốn theo nhu cầu NĐT','YYYYYYYYYY',NULL,1,0,'MAKER,CHECKER,ADMIN','MAKER,CHECKER,ADMIN');
+INSERT INTO CMDMENU
+VALUES('04030405','04030400',4,'Y','S','CA04030405','CA','CONVERSION_LIST_SEND','Submit conversion registration list to VSD','Gửi danh sách đăng ký chuyển đổi lên VSD','YYYYYYYYYY',NULL,0,3,'MAKER,CHECKER,ADMIN','MAKER,CHECKER,ADMIN');
+INSERT INTO CMDMENU
+VALUES('04030406','04030400',4,'Y','S','CA04030506','CA','3346','List of investors registering to convert TP to VSD','Gửi danh sách NĐT đăng ký chuyển đổi TP lên VSD','YYYYYYYYYY',NULL,0,3,'MAKER,CHECKER,ADMIN','MAKER,CHECKER,ADMIN');
+
+delete FROM  CMDMENU WHERE CMDID = '04030500';
+INSERT INTO CMDMENU
+VALUES('04030500','04030000',3,'Y','S','CA04030500','CA','3346','List of investors registering to convert TP to VSD','Gửi danh sách NĐT đăng ký chuyển đổi TP lên VSD','YYYYYYYYYY',NULL,0,3,'ADMIN,MAKER,','MAKER_THQ_TP');
+
+delete FROM CMDMENU WHERE CMDID IN ('04030501','04030502','04030503');
+INSERT INTO CMDMENU
+VALUES('04030501','04030500',4,'Y','T','CA04030501','CA','3345','Register to sell bonds','Đăng ký thực hiện quyền mua lại trái phiếu','YYYYYYYYYY',NULL,0,3,'MAKER,CHECKER,ADMIN','MAKER,CHECKER,ADMIN');
+INSERT INTO CMDMENU
+VALUES('04030502','04030500',4,'Y','S','CA04030502','CA','3348','Cancel the registration to exercise the right to repurchase bonds','Hủy đăng ký thực hiện quyền mua lại trái phiếu','YYYYYYYYYY',NULL,0,3,'MAKER,CHECKER,ADMIN','MAKER,CHECKER,ADMIN');
+INSERT INTO CMDMENU
+VALUES('04030503','04030500',4,'Y','S','CA04030503','CA','3347','List of investors registering to convert Bond to VSD','Gửi danh sách NĐT đăng ký thực hiện quyền mua lại TP lên VSD','YYYYYYYYYY',NULL,0,3,'MAKER,CHECKER,ADMIN','MAKER,CHECKER,ADMIN');
+
+delete from CMDMENU s where s.PRID = '04000000';
+INSERT INTO CMDMENU
+VALUES('04090000','04000000',2,'N','P','CA04090000','CA',NULL,'Search infor','Tra cứu thông tin','YYYYYYYYYY',NULL,0,3,'ADMIN,CHECKER,MAKER,','MAKER_DVKH,MAKER_TT,MAKER_THQ_TP,CHECKER_QL,VIEWER_KSHT');
+INSERT INTO CMDMENU
+VALUES('04110000','04000000',2,'N','P','CA04011000','CA',NULL,'Transfer rights to settlement account','Chuyển nhượng quyền tất toán tài khoản','YYYYYYYYYY',NULL,0,3,'ADMIN,MAKER,','MAKER_THQ_TP');
+INSERT INTO CMDMENU
+VALUES('04070000','04000000',2,'Y','A','CA04070000','CA','CATRAN_APRVDTL','CA `s Transactions Approval','Xác nhận giao dịch thực hiện quyền chi tiết','YYYYYYYYYY',NULL,0,3,'ADMIN,CHECKER,','MAKER_THQ_TP,CHECKER_QL');
+INSERT INTO CMDMENU
+VALUES('04080000','04000000',2,'Y','A','CA04080000','CA','CATRAN_APRV','CA `s information Approval','Xác nhận thông tin đợt thực hiện quyền','YYYYYYYYYY',NULL,0,3,'ADMIN,CHECKER,','MAKER_THQ_TP,CHECKER_QL');
+INSERT INTO CMDMENU
+VALUES('04020000','04000000',2,'N','S','CA04020000','CA',NULL,'Finalize list of rights allocation','2. Chốt danh sách phân bổ quyền','YYYYYYYYYY',NULL,0,3,'ADMIN,CHECKER,MAKER,','MAKER_THQ_TP,CHECKER_QL');
+INSERT INTO CMDMENU
+VALUES('04010000','04000000',2,'N','P','CA04010000','CA',NULL,'Corporate Actions Mgt','1. Quản lý đợt thực hiện quyền','YYYYYYYYYY',NULL,0,3,'ADMIN,CHECKER,MAKER,','MAKER_DVKH,MAKER_TT,MAKER_THQ_TP,CHECKER_QL');
+INSERT INTO CMDMENU
+VALUES('04050000','04000000',2,'Y','S','CA04050000','CA','CA_TRANFER','Tranfer pending securities into traded','Chuyển chứng khoán chờ giao dịch sang giao dịch','YYYYYYYYYY',NULL,0,3,'ADMIN,MAKER,','MAKER_THQ_TP');
+INSERT INTO CMDMENU
+VALUES('04060000','04000000',2,'N','P','CA04060000','CA',NULL,'Special Transactions','5. Giao dịch đặc biệt','YYYYYYYYYY',NULL,0,3,'ADMIN,,','MAKER_THQ_TP');
+INSERT INTO CMDMENU
+VALUES('04030000','04000000',2,'N','P','CA04030000','CA',NULL,'CORPORATE ACTIONS MGT','3. Quản lý quyền mua, đăng ký chuyển đổi trái phiếu sang cổ phiếu','YYYYYYYYYY',NULL,0,3,'ADMIN,CHECKER,MAKER,','MAKER_THQ_TP');
+INSERT INTO CMDMENU
+VALUES('04040000','04000000',2,'Y','S','CA04040000','CA','CA_COMPLETE','Complete and allocate Corporate Action','4. Phân bổ và hoàn tất đợt thực hiện quyền','YYYYYYYYYY',NULL,0,3,'ADMIN,MAKER,','MAKER_THQ_TP');
+INSERT INTO CMDMENU
+VALUES('04100000','04000000',2,'Y','R','CA04100000','CA',NULL,'Corporate Action Reports','Báo cáo phân hệ thực hiện quyền','YYYYYYYYYY',NULL,0,3,'ADMIN,CHECKER,MAKER,','MAKER_DVKH,MAKER_TT,MAKER_THQ_TP,CHECKER_QL,VIEWER_KSHT');
+
+delete from cmdmenu a where a.CMDID = '06021104';
+INSERT INTO cmdmenu
+VALUES('06021104','06020000',3,'Y','S','OD06021104','OD','ODM_VSD_COMPARE_TRANSACTION','Command arguments with transaction result message','Đối chiếu lệnh với Thông báo Kết quả giao dịch','YYYYYYYYYY',NULL,0,3,'MAKER,CHECKER,ADMIN','MAKER,CHECKER');
+
+delete FROM cmdmenu s WHERE s.CMDID = 06140000 or s.prid = 06140000;
+INSERT INTO cmdmenu
+VALUES('06140000','06000000',2,'N','P','OD06140000','OD',NULL,'Send confirmation of results to VSD
+','Gửi xác nhận KQTT lên VSD','YYYYYYYYYY',NULL,0,3,'MAKER,CHECKER,ADMIN','MAKER,CHECKER');
+INSERT INTO cmdmenu
+VALUES('06120200','06140000',3,'Y','S','OD06120200','OD','VSDKQTT_CF_RS_STOCK','Confirm the results of money/securities allocation for investors
+','Xác nhận kết quả phân bổ tiền/CK cho NĐT','YYYYYYYYYY',NULL,0,3,'MAKER,CHECKER,ADMIN','MAKER,CHECKER');
+INSERT INTO cmdmenu
+VALUES('06120100','06140000',3,'Y','S','OD06120100','OD','VSDKQTT_CF_RS_TTGDCK','Confirm the results of sufficient/insufficient funds at the Securities Trading Center','Xác nhận kết quả đủ/thiếu tiền TTGDCK','YYYYYYYYYY',NULL,0,3,'MAKER,CHECKER,ADMIN','MAKER,CHECKER');
+
+delete FROM cmdmenu s WHERE s.objname like '%SE_VSD_COMPARE%';
+INSERT INTO cmdmenu
+VALUES('03150000','03000000',2,'Y','S','SE03150000','SE','SE_VSD_COMPARE','Data Comparison with VSD','Đối chiếu số dư DE083','YYYYYYYYYY',NULL,0,3,'ADMIN,MAKER,','MAKER_TT');
+INSERT INTO cmdmenu
+VALUES('03160000','03000000',2,'Y','S','SE03160000','SE','SE_VSD_COMPARE_DE065','Data Comparison with VSD DE065','Đối chiếu số dư DE065','YYYYYYYYYY',NULL,0,3,'ADMIN,MAKER,','MAKER_TT');
+
+    EXCEPTION WHEN OTHERS THEN
+    PKG_LOG.LOG_DEPLOY(  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE) ;
+    RAISE;
+  END PROC_DEPLOY;
+END;
+/

@@ -1,0 +1,75 @@
+CREATE OR REPLACE FUNCTION               f_cf0014 (
+   P_STATUS     IN       VARCHAR2,
+   P_DORF       IN       VARCHAR2,
+   P_CIFTYPE    IN       VARCHAR2,
+   P_FROMDATE   IN       VARCHAR2,
+   P_TODATE     IN       VARCHAR2
+)
+   RETURN NUMBER
+IS
+   V_SQL         VARCHAR2 (1000);
+   V_STATUS      VARCHAR2 (50);
+   V_DORF        VARCHAR2 (50);
+   V_CIFTYPE     VARCHAR2 (50);
+   V_FROMDATE    VARCHAR2 (50);
+   V_TODATE      VARCHAR2 (50);
+   V_DECRETURN   NUMBER (20);
+BEGIN
+   -- GAN VALUES
+   V_STATUS     := P_STATUS;
+   V_DORF       := P_DORF;
+   V_CIFTYPE    := P_CIFTYPE;
+   V_FROMDATE   := P_FROMDATE;
+   V_TODATE     := P_TODATE;
+
+   --STATUS
+   IF V_STATUS IS NULL
+   THEN
+      V_STATUS := ' ';
+   ELSE
+      V_STATUS := ' AND STATUS IN ''' || V_STATUS || ''' ';
+   END IF;
+
+   --DORF
+   IF V_DORF IS NULL
+   THEN
+      V_DORF := ' ';
+   ELSE
+      V_DORF := ' AND DORF =''' || V_DORF || ''' ';
+   END IF;
+
+   --CIFTYPE
+   IF V_CIFTYPE IS NULL
+   THEN
+      V_CIFTYPE := ' ';
+   ELSE
+      V_CIFTYPE := ' AND CIFTYPE =''' || V_CIFTYPE ||''' ';
+   END IF;
+
+   --GAN BAN DAU CHO V_SQL
+   V_SQL := 'SELECT COUNT (1) INTO :P FROM AFMAST WHERE ';
+
+   -- TRONG KY
+   IF V_FROMDATE IS NOT NULL AND V_TODATE IS NOT NULL
+   THEN
+      V_SQL := V_SQL|| ' CREATED_DATE BETWEEN TO_DATE(''' || V_FROMDATE || ''',''DD/MM/YYYY'') AND TO_DATE(''' || V_TODATE || ''',''DD/MM/YYYY'') AND AFLEVEL=1 AND STATUS<>1';
+   -- DAU KY
+   ELSIF V_TODATE IS NOT NULL AND V_FROMDATE IS NULL
+   THEN
+      V_SQL :=  V_SQL || ' CREATED_DATE <= TO_DATE(''' || V_TODATE || ''',''DD/MM/YYYY'') AND AFLEVEL=1 AND STATUS<>1';
+   -- CUOI KY
+   ELSIF V_TODATE IS NULL AND V_FROMDATE IS NOT NULL
+   THEN
+      V_SQL := V_SQL || ' CREATED_DATE <= TO_DATE(''' || V_FROMDATE || ''',''DD/MM/YYYY'') AND AFLEVEL=1 AND STATUS<>1';
+   END IF;
+
+   V_SQL := V_SQL || V_STATUS || V_DORF || V_CIFTYPE;
+   
+   dbms_output.put_line(V_SQL);
+   
+   EXECUTE IMMEDIATE V_SQL
+                INTO V_DECRETURN;
+
+   RETURN V_DECRETURN;
+END;
+/

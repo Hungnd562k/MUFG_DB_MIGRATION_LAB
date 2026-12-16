@@ -1,0 +1,143 @@
+CREATE OR REPLACE PROCEDURE                             ca0012 (
+   PV_REFCURSOR   IN OUT   PKG_REPORT.REF_CURSOR,
+   OPT            IN       VARCHAR2,
+   BRID           IN       VARCHAR2,
+   CAID           IN       VARCHAR2,
+   T_DATE         IN       VARCHAR2
+)
+IS
+--
+-- PURPOSE: BRIEFLY EXPLAIN THE FUNCTIONALITY OF THE PROCEDURE
+-- GIAY DANG KY MUA CHUNG KHOAN
+-- MODIFICATION HISTORY
+-- PERSON      DATE    COMMENTS
+-- HIENNT    04/10/2011 CREATE
+-- ---------   ------  -------------------------------------------
+   V_STROPTION     VARCHAR2 (50);          -- A: ALL; B: BRANCH; S: SUB-BRANCH
+   V_STRBRID       VARCHAR2 (40);                 -- USED WHEN V_NUMOPTION > 0
+   V_CAID         VARCHAR2 (20);
+
+
+BEGIN
+   V_STROPTION := OPT;
+   V_CAID := CAID;
+   IF (V_STROPTION <> 'A') AND (BRID <> 'ALL')
+   THEN
+      V_STRBRID := BRID;
+   ELSE
+      V_STRBRID := '%%';
+   END IF;
+
+
+   OPEN PV_REFCURSOR FOR
+        SELECT
+            DT.MGTN_RIGHTQTTY,DT.MGNN_RIGHTQTTY,DT.TD_RIGHTQTTY, DT.MGTN_RIGHTQTTY + DT.MGNN_RIGHTQTTY + DT.TD_RIGHTQTTY AS SUM_RIGHTQTTY,
+            DT.MGTN_EXEQTTY,DT.MGNN_EXEQTTY,DT.TD_EXEQTTY, DT.MGTN_EXEQTTY + DT.MGNN_EXEQTTY + DT.TD_EXEQTTY AS SUM_EXEQTTY,
+            DT.MGTN_EXERIGHTAMT,DT.MGNN_EXERIGHTAMT,DT.TD_EXERIGHTAMT, DT.MGTN_EXERIGHTAMT + DT.MGNN_EXERIGHTAMT + DT.TD_EXERIGHTAMT AS SUM_EXERIGHTAMT,
+            DT.CAID,DT.REPORTDATE,DT.ROPARVALUE,
+            SEC.NAME SECNAME, SEC.SYMBOL SYMBOL, SEC.PARVALUE PARVALUE
+        FROM SECURITIES SEC, CATRAN CT,CARIGHT CAR,(
+            SELECT
+                SUM (MGTN_RIGHTQTTY) MGTN_RIGHTQTTY,SUM(MGNN_RIGHTQTTY)MGNN_RIGHTQTTY,SUM(TD_RIGHTQTTY)TD_RIGHTQTTY ,
+                SUM (MGTN_EXEQTTY) MGTN_EXEQTTY, SUM (MGNN_EXEQTTY) MGNN_EXEQTTY,SUM(TD_EXEQTTY) TD_EXEQTTY,
+                SUM (MGTN_EXERIGHTAMT) MGTN_EXERIGHTAMT, SUM (MGNN_EXERIGHTAMT) MGNN_EXERIGHTAMT,SUM(TD_EXERIGHTAMT)TD_EXERIGHTAMT,
+                MAX (CAID) CAID,MAX (REPORTDATE) REPORTDATE, MAX (ROPARVALUE) ROPARVALUE
+            FROM
+                (
+                    -- TRONG NUOC
+                    SELECT
+                        CAR.RIGHTQTTY MGTN_RIGHTQTTY, 0 MGNN_RIGHTQTTY, 0 TD_RIGHTQTTY,
+                        CAR.EXEQTTY MGTN_EXEQTTY, 0 MGNN_EXEQTTY, 0 TD_EXEQTTY,CT.AFACCTNO,
+                        CAR.EXERIGHTAMT MGTN_EXERIGHTAMT,0 MGNN_EXERIGHTAMT,0 TD_EXERIGHTAMT,CA.CAID CAID,
+                        CA.REPORTDATE REPORTDATE, CA.ROPARVALUE ROPARVALUE
+                    FROM CARIGHT CAR, CAMAST CA,CATRAN CT,BRGRP BP, AFMAST AF
+                    WHERE CAR.CAID = CA.CAID
+                        AND CAR.CAID = CT.CAID
+                        AND CAR.AFACCTNO = CT.AFACCTNO
+                        AND CAR.AFACCTNO = AF.AFACCTNO
+                        AND BP.BRID= CT.BRID
+                        --AND CT.TLTXCD = '3331'
+                        AND CA.CATYPE IN ('06','07')
+                        AND CT.STATUS = 2
+                        -- AND  CAR.CAID IN (SELECT CAID FROM CATRAN WHERE CATYPE IN('06','07')AND TLTXCD='3331' AND STATUS=2)
+                        AND CAR.EXERIGHTQTTY > 0
+                        AND AF.AFLEVEL = 1
+                        AND AF.DORF='D' AND AF.DORC = 'C'
+                        AND SUBSTR(AF.AFACCTNO,1,4) <> PKG_COMMON.C_AF_FIX_TD
+                        AND CA.DELETED = 0
+                        AND CT.BRID LIKE V_STRBRID
+                    GROUP BY CT.AFACCTNO,CAR.RIGHTQTTY,CAR.EXEQTTY, CAR.EXERIGHTAMT,CA.CAID,CA.REPORTDATE, CA.ROPARVALUE
+
+                    UNION ALL
+                    -- NUOC NGOAI
+                    SELECT
+                        0 MGTN_RIGHTQTTY, CAR.RIGHTQTTY MGNN_RIGHTQTTY, 0 TD_RIGHTQTTY,
+                        0 MGTN_EXEQTTY, CAR.EXEQTTY MGNN_EXEQTTY, 0 TD_EXEQTTY,CT.AFACCTNO,
+                        0 MGTN_EXERIGHTAMT, CAR.EXERIGHTAMT MGNN_EXERIGHTAMT,0 TD_EXERIGHTAMT,CA.CAID CAID,
+                        CA.REPORTDATE REPORTDATE, CA.ROPARVALUE ROPARVALUE
+                    FROM CARIGHT CAR, CAMAST CA,CATRAN CT, BRGRP BP, AFMAST AF
+                    WHERE
+                        CAR.CAID = CA.CAID
+                        AND CAR.CAID = CT.CAID
+                        AND CAR.AFACCTNO = CT.AFACCTNO
+                        AND CAR.AFACCTNO = AF.AFACCTNO
+                        AND BP.BRID= CT.BRID
+                        --AND CT.TLTXCD = '3331'
+                        AND CA.CATYPE IN ('06','07')
+                        AND CT.STATUS = 2
+                        AND CAR.EXERIGHTQTTY > 0
+                        AND AF.AFLEVEL = 1
+                        AND AF.DORF = 'F' AND AF.DORC = 'C'
+                        AND CA.DELETED = 0
+                        AND CT.BRID LIKE V_STRBRID
+                    GROUP BY CT.AFACCTNO,CAR.RIGHTQTTY,CAR.EXEQTTY, CAR.EXERIGHTAMT,CA.CAID,CA.REPORTDATE, CA.ROPARVALUE
+
+                    UNION ALL
+                    --TU DOANH
+                    SELECT
+                        0 MGTN_RIGHTQTTY, 0 MGNN_RIGHTQTTY, CAR.RIGHTQTTY TD_RIGHTQTTY,
+                        0 MGTN_EXEQTTY, 0 MGNN_EXEQTTY,CAR.EXEQTTY TD_EXEQTTY,CT.AFACCTNO,
+                        0 MGTN_EXERIGHTAMT, 0 MGNN_EXERIGHTAMT,CAR.EXERIGHTAMT TD_EXERIGHTAMT,CA.CAID CAID,
+                        CA.REPORTDATE REPORTDATE, CA.ROPARVALUE ROPARVALUE
+                    FROM CARIGHT CAR, CAMAST CA,CATRAN CT,BRGRP BP, AFMAST AF
+                    WHERE CAR.CAID = CA.CAID
+                        AND CAR.CAID = CT.CAID
+                        AND CAR.AFACCTNO = CT.AFACCTNO
+                        AND CAR.AFACCTNO = AF.AFACCTNO
+                        AND BP.BRID= CT.BRID
+                        --AND CT.TLTXCD = '3331'
+                        AND CA.CATYPE IN ('06','07')
+                        AND CT.STATUS = 2
+                        -- AND  CAR.CAID IN (SELECT CAID FROM CATRAN WHERE CATYPE IN('06','07')AND TLTXCD='3331' AND STATUS=2)
+                        AND CAR.EXERIGHTQTTY > 0
+                        AND AF.AFLEVEL = 1
+                        AND SUBSTR(AF.AFACCTNO,1,4) = PKG_COMMON.C_AF_FIX_TD
+                        -- AND SUBSTR(AF.AFACCTNO,4,1) = 'A'
+                        AND AF.DORC = 'D'
+                        AND CA.DELETED = 0
+                        AND CT.BRID LIKE V_STRBRID
+                    GROUP BY CT.AFACCTNO,CAR.RIGHTQTTY,CAR.EXEQTTY, CAR.EXERIGHTAMT,CA.CAID,CA.REPORTDATE, CA.ROPARVALUE
+                ) DT
+            WHERE DT.CAID LIKE V_CAID
+            ) DT
+        WHERE
+            SEC.SECID=CT.SECID
+            AND DT.CAID = CAR.CAID
+            AND CT.CAID = DT.CAID
+            AND DT.CAID LIKE V_CAID
+            AND CT.BRID LIKE V_STRBRID
+            --AND CT.TLTXCD = '3331'
+            AND CT.TXDATE <= TO_DATE (T_DATE, 'DD/MM/YYYY')
+        GROUP BY
+            DT.CAID,DT.MGTN_RIGHTQTTY,DT.MGNN_RIGHTQTTY,TD_RIGHTQTTY,DT.TD_RIGHTQTTY,
+            DT.MGTN_EXEQTTY,DT.MGNN_EXEQTTY,DT.TD_EXEQTTY,
+            DT.MGTN_EXERIGHTAMT,DT.MGNN_EXERIGHTAMT,DT.TD_EXERIGHTAMT,DT.REPORTDATE,DT.ROPARVALUE,
+            SEC.NAME , SEC.SYMBOL , SEC.PARVALUE
+        ;
+
+EXCEPTION
+     WHEN OTHERS
+   THEN
+  RAISE;
+END;
+/

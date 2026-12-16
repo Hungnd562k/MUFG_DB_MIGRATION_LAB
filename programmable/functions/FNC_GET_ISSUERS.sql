@@ -1,0 +1,34 @@
+CREATE OR REPLACE FUNCTION               fnc_get_issuers ( P_CIFNO IN VARCHAR2)
+    RETURN  OBJ_ISSUERID_TAB IS
+    V_ISSUERID OBJ_ISSUERID_TAB := OBJ_ISSUERID_TAB();
+    N NUMBER := 0;
+
+BEGIN
+
+    IF (P_CIFNO=0) THEN
+         FOR VROW IN (
+           SELECT  DISTINCT ISSUERID FROM securities
+            WHERE deleted= 0
+        ) LOOP
+            V_ISSUERID.EXTEND;
+            N := N + 1;
+            V_ISSUERID(N) := OBJ_ISSUERID(VROW.ISSUERID );
+        END LOOP;
+    ELSE
+        FOR VROW IN (SELECT distinct ISSUERS.ISSUERID FROM SECURITIES_CATALOGUE
+            INNER JOIN ISSUERS ON SECURITIES_CATALOGUE.issuer_code=ISSUERS.shortname
+            INNER join CFMAST ON issuers.issuerid = CFMAST.issuerid and CFMAST.ciftype='009' AND CFMAST.CIFNO=P_CIFNO
+            WHERE SECURITIES_CATALOGUE.DELETED = 0 AND SECURITIES_CATALOGUE.STATUS = 'A'
+        ) LOOP
+            V_ISSUERID.EXTEND;
+            N := N + 1;
+            V_ISSUERID(N) := OBJ_ISSUERID(VROW.ISSUERID );
+        END LOOP;
+    END IF;
+
+    RETURN V_ISSUERID ;
+EXCEPTION
+   WHEN OTHERS THEN
+      RETURN V_ISSUERID ;
+END;
+/

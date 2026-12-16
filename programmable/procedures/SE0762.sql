@@ -1,0 +1,41 @@
+CREATE OR REPLACE PROCEDURE                             se0762
+   (
+    PV_REFCURSOR IN OUT PKG_REPORT.REF_CURSOR,
+   OPT IN VARCHAR2,
+   BRID IN VARCHAR2,
+   P_TXDATE IN VARCHAR2
+     )
+   IS
+    V_STROPTION    VARCHAR2 (50);            -- A: ALL; B: BRANCH; S: SUB-BRANCH
+   V_STRBRID      VARCHAR2 (40);
+   V_BUSDATE DATE;
+   V_TXDATE DATE;
+    V_LASTDATE DATE;
+BEGIN
+
+   SELECT FUNC_GET_BUSDATE INTO V_BUSDATE FROM DUAL;
+   V_TXDATE := TO_DATE(P_TXDATE, 'DD/MM/YYYY');
+   V_STROPTION := OPT;
+   -- NG?Y CU?I K? TRU?C
+    SELECT trunc(TO_DATE(P_TXDATE, 'DD/MM/YYYY')) - (to_number(to_char(TO_DATE(P_TXDATE, 'DD/MM/YYYY'),'DD')) - 1) -1
+    INTO V_LASTDATE FROM dual;
+   IF (V_STROPTION <> 'A') OR (BRID <> 'ALL')
+   THEN
+      V_STRBRID := BRID;
+   ELSE
+      V_STRBRID := '%%';
+   END IF;
+
+  ---   Gi? tr? v?n g?p mua c? ph?n, don v? qu? th?nh vi?n  -> kh?ng c? n?n show data r?ng
+  OPEN PV_REFCURSOR FOR SELECT
+   0 STT,0 SECID, '' SYMBOL, 0 AS CRR_QTTY,0 AS CRR_VALUE,
+  0 AS BUY_QTTY, 0 AS BUY_VALUE,
+  0 AS SELL_QTTY,0 AS SELL_VALUE
+    FROM      DUAL ;
+
+EXCEPTION
+   WHEN OTHERS
+   THEN
+     RAISE;
+END; -- Procedure
+/

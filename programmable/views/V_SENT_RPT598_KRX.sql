@@ -1,0 +1,8 @@
+CREATE OR REPLACE FORCE VIEW "V_SENT_RPT598_KRX" AS
+SELECT   A.ID, A.NAME, A.TXDATE, A.TXTIME, a.txstatus FROM 
+  (
+  SELECT FLD05 AS ID,FLD15 AS NAME,  TXDATE,TXTIME, b.vn_cdcontent AS txstatus FROM KRX_STPLOGOUT a, allcode b WHERE a.MTCODE IN ( 'MT595RPT','MT598RPT') AND b.cdval = a.txstatus AND b.cdtype = 'STPLOGOUT' AND b.cdname = 'TXSTATUS'   
+  UNION   
+  SELECT FLD05 AS ID,FLD15 AS NAME,  TXDATE,TXTIME, b.vn_cdcontent AS txstatus FROM KRX_STPLOGOUTHIST a, allcode b WHERE a.MTCODE  IN ( 'MT595RPT' , 'MT598RPT' ) AND b.cdval = a.txstatus AND b.cdtype = 'STPLOGOUT' AND b.cdname = 'TXSTATUS'
+) A ORDER BY A.TXDATE
+;

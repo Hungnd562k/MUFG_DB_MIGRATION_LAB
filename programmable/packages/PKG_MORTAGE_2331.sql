@@ -1,0 +1,126 @@
+CREATE OR REPLACE PACKAGE                                 pkg_mortage_2331
+  IS
+PROCEDURE PRC_GETSETRANDETAIL
+    (
+        P_TRANID IN NUMBER,
+      P_CURSOR OUT PKG_COMMON.TCURSOR
+    );
+
+    PROCEDURE PRC_GETSETRANDETAIL_4_EDIT
+    (
+      P_TRANID IN NUMBER,
+      P_CURSOR OUT PKG_COMMON.TCURSOR
+    );
+
+    PROCEDURE PRC_GETSETRAN_4_EDIT
+    (
+      P_TRANID IN NUMBER,
+      P_CURSOR OUT PKG_COMMON.TCURSOR
+    );
+END;
+/
+
+CREATE OR REPLACE PACKAGE BODY                                 pkg_mortage_2331
+IS
+
+
+
+   PROCEDURE PRC_GETSETRANDETAIL
+    (
+      P_TRANID IN NUMBER,
+      P_CURSOR OUT PKG_COMMON.TCURSOR
+    )
+    IS
+    V_COUNT NUMBER;
+BEGIN
+
+     OPEN  P_CURSOR FOR
+        /*SELECT * FROM SETRAN_DETAIL A
+        LEFT JOIN
+            (SELECT  FROM SETRAN_DETAIL A1 WHERE A1.relate_id = A.TRANID)
+
+        WHERE SETRAN_TRANID = P_TRANID;*/
+
+        SELECT * FROM
+            (
+                select * from setran_detail WHERE SETRAN_TRANID = P_TRANID
+            ) A
+        LEFT JOIN
+            (
+                SELECT NVL(PENDING_QTTY, 0) PENDING_QTTY, NVL(USED_QTTY, 0) USED_QTTY, RELATE_ID FROM
+                (
+                    SELECT
+                        SUM(CASE WHEN A1.STATUS NOT IN (2, 4) THEN A1.QUANTITY END) AS PENDING_QTTY,
+                        SUM(CASE WHEN A1.STATUS = 2 THEN A1.QUANTITY END) AS USED_QTTY,
+                        A1.SYMBOL,
+                        NVL(A1.RELATE_ID, 0) AS RELATE_ID
+                    FROM
+                        SETRAN_DETAIL A1
+                    WHERE
+                        A1.TLTXCD = '2254'
+                    GROUP BY
+                        A1.RELATE_ID, A1.SYMBOL
+                )
+            ) B ON A.TRANID = B.RELATE_ID;
+
+     RETURN;
+
+EXCEPTION
+    WHEN OTHERS THEN
+
+    PKG_LOG.LOGMSG('PROC_VSD_ACCOUNT_COUNT TRACE:' ||  DBMS_UTILITY.FORMAT_ERROR_BACKTRACE || ' CODE:'    ||SQLCODE) ;
+END;
+
+PROCEDURE PRC_GETSETRANDETAIL_4_EDIT
+    (
+      P_TRANID IN NUMBER,
+      P_CURSOR OUT PKG_COMMON.TCURSOR
+    )
+    IS
+    V_COUNT NUMBER;
+BEGIN
+
+     OPEN  P_CURSOR FOR
+
+        SELECT * FROM
+            (
+                SELECT * FROM SETRAN_DETAIL A1
+                WHERE A1.TLTXCD = '2254' AND A1.relate_id IN (select TRANID from setran_detail WHERE SETRAN_TRANID = P_TRANID)
+            ) ;
+
+     RETURN;
+
+EXCEPTION
+    WHEN OTHERS THEN
+
+    PKG_LOG.LOGMSG('PROC_VSD_ACCOUNT_COUNT TRACE:' ||  DBMS_UTILITY.FORMAT_ERROR_BACKTRACE || ' CODE:'    ||SQLCODE) ;
+END;
+
+PROCEDURE PRC_GETSETRAN_4_EDIT
+    (
+      P_TRANID IN NUMBER,
+      P_CURSOR OUT PKG_COMMON.TCURSOR
+    )
+    IS
+    V_COUNT NUMBER;
+BEGIN
+
+     OPEN  P_CURSOR FOR
+
+        SELECT * FROM SETRAN A WHERE A.TRANID IN
+            (
+                SELECT SETRAN_TRANID FROM SETRAN_DETAIL A1
+                WHERE A1.TLTXCD = '2254' AND A1.relate_id IN (select TRANID from setran_detail WHERE SETRAN_TRANID = P_TRANID)
+            ) ;
+
+     RETURN;
+
+EXCEPTION
+    WHEN OTHERS THEN
+
+    PKG_LOG.LOGMSG('PROC_VSD_ACCOUNT_COUNT TRACE:' ||  DBMS_UTILITY.FORMAT_ERROR_BACKTRACE || ' CODE:'    ||SQLCODE) ;
+END;
+
+
+END;
+/

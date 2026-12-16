@@ -1,0 +1,91 @@
+CREATE OR REPLACE PROCEDURE                             tc0005
+   (
+       PV_REFCURSOR IN OUT PKG_REPORT.REF_CURSOR,
+       OPT IN VARCHAR2,
+       BRID IN VARCHAR2,
+       P_FROM_DATE IN VARCHAR2,
+       P_TO_DATE IN VARCHAR2,
+       P_TCPH IN VARCHAR2,
+       P_DPH IN  VARCHAR2,
+       P_BRANCHID IN VARCHAR2
+    )
+    --BAO CAO THU H?I PHOI
+IS
+
+    V_STROPTION    VARCHAR2 (50);            -- A: ALL; B: BRANCH; S: SUB-BRANCH
+    V_STRBRID      VARCHAR2 (40);
+    V_BUSDATE DATE ;
+
+    V_TCPH VARCHAR2(50);
+    V_DPH VARCHAR2(50);
+    V_BRANCHID VARCHAR2(50);
+BEGIN
+   V_STROPTION := OPT;
+
+   IF (V_STROPTION <> 'A') AND (BRID <> 'ALL')
+   THEN
+      V_STRBRID := BRID;
+   ELSE
+      V_STRBRID := '%%';
+   END IF;
+
+   IF   (P_TCPH <> 'ALL')
+   THEN
+      V_TCPH := P_TCPH;
+   ELSE
+      V_TCPH := '%%';
+   END IF;
+
+   IF   (P_DPH <> 'ALL')
+   THEN
+      V_DPH := P_DPH;
+   ELSE
+      V_DPH := '%%';
+   END IF;
+
+   IF  (P_BRANCHID <> 'ALL')
+   THEN
+      V_BRANCHID := P_BRANCHID;
+   ELSE
+      V_BRANCHID := '%%';
+   END IF;
+PKG_LOG.LOGMSG(P_TCPH);
+   OPEN PV_REFCURSOR FOR
+            SELECT
+                AR.NAME TEN_DPH, ISS.SHORTNAME || ' - ' || ISS.ISSUERNAME as ISSUERNAME,
+                I.NAME BRNAME,
+                A.VN_CDCONTENT TXT_STATUS,
+                A1.VN_CDCONTENT TXT_STATES,
+                A2.VN_CDCONTENT TXT_TRANSTS,
+                T.*,
+                TO_DATE(P_FROM_DATE,'DD/MM/YYYY') TU_NGAY,
+                TO_DATE(P_TO_DATE,'DD/MM/YYYY') DEN_NGAY,
+                TO_CHAR(P_TCPH) P_TCPH,
+                TO_CHAR(P_DPH) P_DPH,
+                TO_CHAR(P_BRANCHID) P_BRANCHID
+            FROM TC_ARCHIVE_TRANS T
+                INNER JOIN TC_ARCHIVE AR ON AR.ID  = T.TC_ARCHIVE_ID AND NVL(AR.DELETED, 0) = 0 AND AR.STATUS = 'A'
+                LEFT JOIN TS_AGENCY_INFO I ON T.BRANCHID = I.ID AND NVL(I.DELETED,0) = 0 AND I.STATUS = 'A'
+                LEFT JOIN ISSUERS ISS ON  T.ISSUERID = ISS.ISSUERID AND NVL(ISS.DELETED, 0) = 0
+                LEFT JOIN ALLCODE A ON A.CDTYPE = 'TC_ARCHIVE_TRANS' AND A.CDNAME = 'STATUS' AND A.CDVAL = T.STATUS
+                LEFT JOIN ALLCODE A1 ON A1.CDTYPE = 'TC_ARCHIVE_TRANS' AND A1.CDNAME = 'STATES' AND A1.CDVAL = T.STATES
+                LEFT JOIN ALLCODE A2 ON A2.CDTYPE = 'TC_ARCHIVE_TRANS' AND A2.CDNAME = 'TRANSTS' AND A2.CDVAL = T.TRANSTS
+                WHERE
+                    NVL(T.DELETED, 0) = 0 AND
+                    T.STATUS = 'A' AND
+                    T.TLTXCD IN ('7769') AND
+
+                    T.CREATED_DATE >= TO_DATE(P_FROM_DATE,'DD/MM/YYYY') AND
+                    T.CREATED_DATE <= TO_DATE(P_TO_DATE,'DD/MM/YYYY') AND
+                    TO_CHAR(NVL(T.ISSUERID, 0)) LIKE V_TCPH AND
+                    TO_CHAR(T.TC_ARCHIVE_ID) LIKE V_DPH AND
+                    TO_CHAR(T.BRANCHID) LIKE V_BRANCHID
+                ORDER BY T.CREATED_DATE, I.NAME, T.BUSDATE, T.STATUS;
+
+EXCEPTION
+   WHEN OTHERS
+   THEN
+    PKG_LOG.LOGMSG(' TC0005:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE  || ' SQLERRM:' ||SUBSTR(SQLERRM,1,500)) ;
+      RETURN;
+END;
+/

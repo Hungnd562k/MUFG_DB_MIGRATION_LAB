@@ -1,0 +1,113 @@
+CREATE OR REPLACE PACKAGE                             pkg_sms_alert_cwd
+  IS
+    TYPE T_ARRAY IS TABLE OF VARCHAR2(1000) INDEX BY BINARY_INTEGER;
+
+    --FUNCTION CHECK GUI TIN NHAN
+    PROCEDURE PKG_MAKE_SMS_ALERT;
+
+    FUNCTION SPLITS(P_IN_STRING VARCHAR2, P_DELIM VARCHAR2) RETURN T_ARRAY;
+END;
+/
+
+CREATE OR REPLACE PACKAGE BODY                             pkg_sms_alert_cwd
+IS
+
+     PROCEDURE PKG_MAKE_SMS_ALERT
+     IS
+         V_ARRPHONE         T_ARRAY;
+         V_STRPHONE         VARCHAR2(1000);
+         V_DELIM            VARCHAR2(1) :='|' ;
+         V_CHECKED          NUMBER:=0 ;
+         V_ITEM             NUMBER:=0 ;
+         V_SMS_CONTENT      VARCHAR2(200) ;
+         V_BUSDATE          DATE := F_BUSDATE ;
+         V_SYSDATE          DATE := TRUNC(SYSDATE);
+         V_RUNNING          NUMBER:=0;
+
+     BEGIN
+       -- KIEM TRA XEM DA CHAY CHUA
+        SELECT COUNT(1) INTO V_RUNNING FROM (
+            SELECT TRUNC(DATECREATE)  DATECREATE ,TRADE_TYPE FROM TS_SMS_CUSTOMER
+                UNION ALL
+            SELECT TRUNC(DATECREATE) DATECREATE  ,TRADE_TYPE FROM TS_SMS_CUSTOMER_HIST
+        ) WHERE  TRUNC(DATECREATE) = V_SYSDATE AND  TRADE_TYPE = 'CWD_W';
+
+        --CU 22H CHECK NEU NGAY SYSDATE >= BUSDATE THI CHUA QUA NGAY
+        IF(V_SYSDATE >= V_BUSDATE AND V_RUNNING =0 ) THEN
+            SELECT COUNT(1) INTO V_CHECKED FROM SYSPARAMS  WHERE  PARAMGRP ='SYSTEM'  AND  PARAMNAME ='SMS_ALERT_CWD';
+            IF LENGTH(V_CHECKED) = 1 THEN
+                 SELECT PARAMVALUE  INTO V_STRPHONE FROM SYSPARAMS  WHERE  PARAMGRP ='SYSTEM'  AND  PARAMNAME ='SMS_ALERT_CWD';
+                 IF(V_STRPHONE IS NOT NULL) THEN
+                      V_ARRPHONE:=SPLITS(V_STRPHONE,V_DELIM);
+                      V_ITEM:=1;
+                      WHILE(V_ITEM <= V_ARRPHONE.COUNT)
+                      LOOP
+
+                        V_SMS_CONTENT:= 'HE THONG CHUA DONG NGAY:' || TO_CHAR(V_BUSDATE,'DD/MM/RRRR') ||' YEU CAU QUAN TRI HE THONG DONG NGAY GIAO DICH.';
+
+                       INSERT INTO TS_SMS_CUSTOMER (ID ,PHONENUMBER,DATECREATE,TRADE_TYPE,MSGCONTENT,STATUS ,SENDLOG )
+                       VALUES ( SEQ_SMS_CUSTOMER.NEXTVAL ,V_ARRPHONE(V_ITEM),SYSDATE, 'CWD_W' ,V_SMS_CONTENT ,'N'  ,'' ) ;
+
+                        V_ITEM:= V_ITEM +1 ;
+                      END LOOP;
+                      
+                    COMMIT ;
+                 END IF;
+            END IF;
+        END IF;
+
+     EXCEPTION WHEN OTHERS THEN
+        PKG_LOG.LOGMSG(' TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE  || ' SQLERRM:' ||SUBSTR(SQLERRM,1,500)) ;
+        ROLLBACK;
+        RAISE;
+     END;
+
+
+     FUNCTION SPLITS(P_IN_STRING VARCHAR2, P_DELIM VARCHAR2) RETURN T_ARRAY
+        IS
+        I       NUMBER :=0;
+        POS     NUMBER :=0;
+        LV_STR  VARCHAR2(200) := P_IN_STRING;
+        STRINGS T_ARRAY;
+     BEGIN
+          -- DETERMINE FIRST CHUCK OF STRING
+          POS := INSTR(LV_STR,P_DELIM,1,1);
+
+          IF POS = 0 THEN
+            STRINGS(1) := P_IN_STRING;
+            RETURN STRINGS;
+          END IF;
+
+          WHILE ( POS != 0) LOOP
+
+              -- INCREMENT COUNTER
+              I := I + 1;
+
+              -- CREATE ARRAY ELEMENT FOR CHUCK OF STRING
+              --DBMS_OUTPUT.PUT_LINE(SUBSTR(LV_STR,1,POS-1));
+
+              STRINGS(I) := SUBSTR(LV_STR,1,POS-1);
+
+              -- REMOVE CHUNK FROM STRING
+              LV_STR := SUBSTR(LV_STR,POS+1,LENGTH(LV_STR));
+
+              -- DETERMINE NEXT CHUNK
+              POS := INSTR(LV_STR,P_DELIM,1,1);
+
+              --DBMS_OUTPUT.PUT_LINE(STRINGS(I));
+
+              -- NO LAST CHUNK, ADD TO ARRAY
+              IF POS = 0 THEN
+                 STRINGS(I+1) := LV_STR;
+                 --DBMS_OUTPUT.PUT_LINE('LAST' || STRINGS(I+1));
+              END IF;
+          END LOOP;
+          -- RETURN ARRAY
+          RETURN STRINGS;
+
+     EXCEPTION WHEN OTHERS THEN
+        PKG_LOG.LOGMSG(' TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE  || ' SQLERRM:' ||SUBSTR(SQLERRM,1,500)) ;
+     END ;
+
+END;
+/

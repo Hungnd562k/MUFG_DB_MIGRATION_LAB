@@ -1,0 +1,101 @@
+CREATE OR REPLACE FORCE VIEW "V_SETTCI_INQ" AS
+SELECT 
+    S.STSCHDID, S.TXDATE, S.SETTLEDATE, S.AFACCTNO, 
+    S.SYMBOL, S.QUANTITY, OD.ORDERNO, F.FIRMNAME,
+    S.AMOUNT,S.CREATED_BY,S.MODIFIED_BY,
+    S.SETTLETYPE||':'||A.VN_CDCONTENT TYPETEXT, C.FULLNAME, 
+    A1.VN_CDCONTENT STATUSTEXT , NVL(S.TFEE, 0) AS TFEE, NVL(S.RFEE, 0) RFEE, 
+    CASE S.SETTLETYPE 
+        WHEN 'SM' THEN 
+            S.AMOUNT  
+            + S.TFEE 
+            --+ S.RFEE 
+            /*+ (
+                S.RFEE 
+                * NVL( 
+                        (
+                            SELECT VAT FROM ICCFRULES 
+                            WHERE NVL(DELETED,0) = 0 AND ICCFTYPE = '004' 
+                                AND ICRULECD IN ( SELECT ICRULECD FROM ICCFMAP WHERE NVL(DELETED,0) = 0 AND ICCFID IN (SELECT ICCFID FROM AFMAST WHERE AFACCTNO = S.AFACCTNO AND NVL(DELETED,0) = 0)  )
+                        ) , 0)
+                / 100
+            )*/
+        WHEN 'RM' THEN 
+            S.AMOUNT  
+            - S.TFEE 
+            --- S.RFEE 
+            /*- (
+                S.RFEE 
+                * NVL( 
+                        (
+                            SELECT VAT FROM ICCFRULES 
+                            WHERE NVL(DELETED,0) = 0 AND ICCFTYPE = '004' 
+                                AND ICRULECD IN ( SELECT ICRULECD FROM ICCFMAP WHERE NVL(DELETED,0) = 0 AND ICCFID IN (SELECT ICCFID FROM AFMAST WHERE AFACCTNO = S.AFACCTNO AND NVL(DELETED,0) = 0) )
+                        ) , 0)
+                / 100
+            )*/
+            --20220722. BO SUNG THEM COT THUE THEO YC VPB
+            - NVL(S.TAX,0) 
+        ELSE 0
+    END AS FINAL_AMT , 
+    --20220722. BO SUNG THEM COT THUE THEO YC VPB
+    S.TAX , CASE WHEN SEC.individual_bonds = 'Y' THEN 'TPRL' WHEN M.MARKET_CODE = 'TPCP_CB' THEN 'TPCP' ELSE 'NY' END AS LOAI
+FROM STSCHD S, ALLCODE A, ODMAST OD, FIRMS F,
+AFMAST AF, CFMAST C , ALLCODE A1, securities sec, markets M
+WHERE S.DELETED = 0 AND A.CDTYPE='STSCHD' AND A.CDNAME 
+='SETTYPE' AND S.AFACCTID= AF.AFACCTID AND AF.CIFNO = 
+C.CIFNO
+AND S.SETTLETYPE = A.CDVAL (+) AND A1.CDTYPE='STSCHD' 
+AND A1.CDNAME ='STATUS' AND S.STATUS = A1.CDVAL (+) AND OD.ORDERID = S.ORGORDERID AND OD.FIRMID = F.FIRMID AND OD.SYMBOL = SEC.SYMBOL AND SEC.MARKETID = M.MARKET_ID
+
+
+UNION ALL
+SELECT 
+    S.STSCHDID, S.TXDATE, S.SETTLEDATE, S.AFACCTNO,
+    S.SYMBOL, S.QUANTITY, OD.ORDERNO, F.FIRMNAME, 
+    S.AMOUNT,S.CREATED_BY,S.MODIFIED_BY, 
+    S.SETTLETYPE||':'||A.VN_CDCONTENT TYPETEXT, C.FULLNAME, 
+    A1.VN_CDCONTENT STATUSTEXT , NVL(S.TFEE, 0) AS TFEE, NVL(S.RFEE, 0) RFEE, 
+    CASE S.SETTLETYPE 
+        WHEN 'SM' THEN 
+            S.AMOUNT  
+            + S.TFEE 
+            --+ S.RFEE 
+            /*+ (
+                S.RFEE 
+                * NVL( 
+                        (
+                            SELECT VAT FROM ICCFRULES 
+                            WHERE NVL(DELETED,0) = 0 AND ICCFTYPE = '004' AND APPRO_ICCFRULES_STATUS = 'A'
+                                AND ICRULECD IN ( SELECT ICRULECD FROM ICCFMAP WHERE NVL(DELETED,0) = 0 AND ICCFID IN (SELECT ICCFID FROM AFMAST WHERE AFACCTNO = S.AFACCTNO AND NVL(DELETED,0) = 0) and APPRO_ICCFMAP_STATUS = 'A' )
+                        ) , 0)
+                / 100
+            )*/
+        WHEN 'RM' THEN 
+            S.AMOUNT  
+            - S.TFEE 
+            --- S.RFEE 
+            /*- (
+                S.RFEE 
+                * NVL( 
+                        (
+                            SELECT VAT FROM ICCFRULES 
+                            WHERE NVL(DELETED,0) = 0 AND ICCFTYPE = '004' AND APPRO_ICCFRULES_STATUS = 'A'
+                                AND ICRULECD IN ( SELECT ICRULECD FROM ICCFMAP WHERE NVL(DELETED,0) = 0 AND ICCFID IN (SELECT ICCFID FROM AFMAST WHERE AFACCTNO = S.AFACCTNO AND NVL(DELETED,0) = 0)and APPRO_ICCFMAP_STATUS = 'A'  )
+                        ) , 0)
+                / 100
+            )
+            --20220722. BO SUNG THEM COT THUE THEO YC VPB
+            - NVL(S.TAX,0) */
+        ELSE 0
+    END AS FINAL_AMT , 
+    --20220722. BO SUNG THEM COT THUE THEO YC VPB
+    S.TAX , CASE WHEN SEC.individual_bonds = 'Y' THEN 'TPRL' WHEN M.MARKET_CODE = 'TPCP_CB' THEN 'TPCP' ELSE 'NY' END AS LOAI
+FROM STSCHD_HIST S, ALLCODE A, ODMAST OD, 
+AFMAST AF, CFMAST C , ALLCODE A1, FIRMS F, securities sec, markets M
+WHERE S.DELETED = 0 AND A.CDTYPE='STSCHD' AND A.CDNAME 
+='SETTYPE' AND S.AFACCTID= AF.AFACCTID AND AF.CIFNO = 
+C.CIFNO
+AND S.SETTLETYPE = A.CDVAL (+) AND A1.CDTYPE='STSCHD' 
+AND A1.CDNAME ='STATUS' AND S.STATUS = A1.CDVAL (+) AND OD.ORDERID = S.ORGORDERID AND OD.FIRMID = F.FIRMID AND OD.SYMBOL = SEC.SYMBOL AND SEC.MARKETID = M.MARKET_ID
+;

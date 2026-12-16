@@ -1,0 +1,30 @@
+CREATE OR REPLACE PACKAGE pkg_email_sms
+IS
+
+    PROCEDURE PROC_GET_EMAIL_DETAIL(
+        P_ID IN VARCHAR2,
+        P_CURSOR OUT PKG_REPORT.REF_CURSOR
+    );
+
+
+END;
+/
+
+CREATE OR REPLACE PACKAGE BODY pkg_email_sms
+IS
+   PROCEDURE PROC_GET_EMAIL_DETAIL(
+        P_ID IN VARCHAR2,
+        P_CURSOR OUT PKG_REPORT.REF_CURSOR
+    )IS
+    BEGIN
+        OPEN P_CURSOR FOR
+            SELECT a.email,a.msgcontent, a.status FROM ts_email_customer A
+            WHERE A.id = p_id;
+
+        EXCEPTION WHEN OTHERS THEN
+        ROLLBACK;
+        PKG_LOG.LOGMSG(' TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE  || ' SQLERRM:' ||SUBSTR(SQLERRM,1,500)) ;
+        RAISE;
+    END;
+END;
+/

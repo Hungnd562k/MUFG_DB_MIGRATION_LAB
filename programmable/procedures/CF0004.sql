@@ -1,0 +1,91 @@
+CREATE OR REPLACE PROCEDURE                             cf0004 (
+   PV_REFCURSOR   IN OUT   PKG_REPORT.REF_CURSOR,
+   OPT            IN       VARCHAR2,
+   BRID           IN       VARCHAR2,
+   CIFNO          IN       VARCHAR2,
+  -- F_DATE         IN       VARCHAR2,
+   T_DATE         IN       VARCHAR2
+)
+IS
+
+-- ---------   ------  -------------------------------------------
+   V_STROPTION        VARCHAR2 (50);         -- A: ALL; B: BRANCH; S: SUB-BRANCH
+   V_STRBRID          VARCHAR2 (40);
+   --V_STRIDATE         VARCHAR2(10);
+   V_STRCIFNO         VARCHAR2 (20);
+-- DECLARE PROGRAM VARIABLES AS SHOWN ABOVE
+BEGIN
+
+   V_STROPTION := OPT;
+
+   IF (V_STROPTION <> 'A') AND (BRID <> 'ALL')
+   THEN
+      V_STRBRID := BRID;
+   ELSE
+      V_STRBRID := '%%';
+   END IF;
+
+   V_STRCIFNO :=  CIFNO;
+   -- GET REPORT'S PARAMETERS
+
+      -- END OF GETTING REPORT'S PARAMETERS
+   -- GET REPORT'S DATA
+   IF (V_STROPTION <> 'A') AND (BRID <> 'ALL')
+   THEN
+      OPEN PV_REFCURSOR
+       FOR
+            SELECT CF.FULLNAME, CF.SHORTNAME, CF.ADDRESS, CF.PHONE, CF.FAX, CF.EMAIL, CF.IDCARDNO, CF.IDCARDDATE, A0.VN_CDCONTENT IDTYPE, CT.NAME
+            FROM CFMAST CF, COUNTRIES CT,
+                (SELECT * FROM ALLCODE WHERE CDTYPE = 'CFMAST' AND CDNAME = 'IDTYPE') A0
+            WHERE CF.COUNTRY = CT.COUNTRY AND A0.CDVAL = CF.IDTYPE
+               AND CF.DORF = 'F' --Nuoc ngoai
+               -- AND CF.CIFTYPE  IN('001','003','007')--ca nhan, cty ck nuoc ngoai, cty ql quy
+                AND CF.BRID LIKE V_STRBRID
+                AND CF.CIFNO LIKE V_STRCIFNO
+               -- AND CF.CREATED_DATE >= TO_DATE (F_DATE, 'DD/MM/YYYY')
+                AND TO_DATE(CF.CREATED_DATE) <= TO_DATE (T_DATE, 'DD/MM/YYYY')
+ UNION ALL
+             SELECT CF.FULLNAME, CF.SHORTNAME, CF.ADDRESS, CF.PHONE, CF.FAX, CF.EMAIL, CF.IDCARDNO, CF.IDCARDDATE, A0.VN_CDCONTENT IDTYPE, CT.NAME
+            FROM CFMAST CF, COUNTRIES CT,
+                (SELECT * FROM ALLCODE WHERE CDTYPE = 'CFMAST' AND CDNAME = 'IDTYPE') A0
+            WHERE CF.COUNTRY = CT.COUNTRY AND A0.CDVAL = CF.IDTYPE
+                AND CF.DORF <> 'F' --Trong nuoc
+                AND CF.CIFTYPE  IN('003') --cong ty quan ly quy
+                AND CF.BRID LIKE V_STRBRID
+                AND CF.CIFNO LIKE V_STRCIFNO
+                --AND CF.CREATED_DATE >= TO_DATE (F_DATE, 'DD/MM/YYYY')
+                AND TO_DATE(CF.CREATED_DATE) <= TO_DATE (T_DATE, 'DD/MM/YYYY')
+    ;
+   ELSE
+      OPEN PV_REFCURSOR
+      FOR
+            SELECT CF.FULLNAME, CF.SHORTNAME, CF.ADDRESS, CF.PHONE, CF.FAX, CF.EMAIL, CF.IDCARDNO, CF.IDCARDDATE, A0.VN_CDCONTENT IDTYPE, CT.NAME
+            FROM CFMAST CF, COUNTRIES CT,
+                (SELECT * FROM ALLCODE WHERE CDTYPE = 'CFMAST' AND CDNAME = 'IDTYPE') A0
+            WHERE CF.COUNTRY = CT.COUNTRY AND A0.CDVAL = CF.IDTYPE
+               AND CF.DORF = 'F' --Nuoc ngoai
+               -- AND CF.CIFTYPE  IN('001','003','007')--ca nhan, cty ck nuoc ngoai, cty ql quy
+                AND CF.BRID LIKE V_STRBRID
+                AND CF.CIFNO LIKE V_STRCIFNO
+               -- AND CF.CREATED_DATE >= TO_DATE (F_DATE, 'DD/MM/YYYY')
+                AND TO_DATE(CF.CREATED_DATE) <= TO_DATE (T_DATE, 'DD/MM/YYYY')
+ UNION ALL
+             SELECT CF.FULLNAME, CF.SHORTNAME, CF.ADDRESS, CF.PHONE, CF.FAX, CF.EMAIL, CF.IDCARDNO, CF.IDCARDDATE, A0.VN_CDCONTENT IDTYPE, CT.NAME
+            FROM CFMAST CF, COUNTRIES CT,
+                (SELECT * FROM ALLCODE WHERE CDTYPE = 'CFMAST' AND CDNAME = 'IDTYPE') A0
+            WHERE CF.COUNTRY = CT.COUNTRY AND A0.CDVAL = CF.IDTYPE
+                AND CF.DORF <> 'F' --Trong nuoc
+                AND CF.CIFTYPE  IN('003') --cong ty quan ly quy
+                AND CF.BRID LIKE V_STRBRID
+                AND CF.CIFNO LIKE V_STRCIFNO
+                --AND CF.CREATED_DATE >= TO_DATE (F_DATE, 'DD/MM/YYYY')
+                AND TO_DATE(CF.CREATED_DATE) <= TO_DATE (T_DATE, 'DD/MM/YYYY')
+    ;
+   END IF;
+
+ EXCEPTION
+   WHEN OTHERS
+   THEN
+    RAISE;
+END;
+/

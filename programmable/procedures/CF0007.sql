@@ -1,0 +1,70 @@
+CREATE OR REPLACE PROCEDURE                             cf0007 (
+   PV_REFCURSOR   IN OUT   PKG_REPORT.REF_CURSOR,
+   OPT            IN       VARCHAR2,
+   BRID           IN       VARCHAR2,
+   CIFNO          IN       VARCHAR2,
+   F_DATE         IN       VARCHAR2,
+   T_DATE         IN       VARCHAR2
+)
+IS
+
+-- ---------   ------  -------------------------------------------
+   V_STROPTION        VARCHAR2 (50);         -- A: ALL; B: BRANCH; S: SUB-BRANCH
+   V_STRBRID          VARCHAR2 (40);
+   --V_STRIDATE         VARCHAR2(10);
+   V_STRCIFNO         VARCHAR2 (20);
+-- DECLARE PROGRAM VARIABLES AS SHOWN ABOVE
+BEGIN
+
+   V_STROPTION := OPT;
+
+   IF (V_STROPTION <> 'A') AND (BRID <> 'ALL')
+   THEN
+      V_STRBRID := BRID;
+   ELSE
+      V_STRBRID := '%%';
+   END IF;
+
+   V_STRCIFNO :=  CIFNO;
+   -- GET REPORT'S PARAMETERS
+
+      -- END OF GETTING REPORT'S PARAMETERS
+   -- GET REPORT'S DATA
+   IF (V_STROPTION <> 'A') AND (BRID <> 'ALL')
+   THEN
+      OPEN PV_REFCURSOR
+       FOR
+            SELECT CF.FULLNAME, NVL(CF.SHORTNAME,NULL) SHORTNAME, NVL(CF.ADDRESS,NULL) ADDRESS, NVL(CF.PHONE,NULL) PHONE,
+                NVL(CF.FAX,NULL) FAX, AF.AFACCTNO, NVL(CF.TRADINGNAME,NULL) TRADINGNAME, NVL(CF.REPNAME,NULL) REPNAME,
+                NVL(CF.REPIDCARDNO,NULL) REPIDCARDNO
+            FROM CFMAST CF, AFMAST AF
+            WHERE CF.CIFNO = AF.CIFNO
+                AND CF.DORF = 'F'   --Nuoc ngoai
+                AND CF.CIFTYPE <> '001' --To chuc
+                AND CF.BRID LIKE V_STRBRID
+                AND CF.CIFNO LIKE V_STRCIFNO
+                AND AF.CREATED_DATE >= TO_DATE (F_DATE, 'DD/MM/YYYY')
+                AND AF.CREATED_DATE <= TO_DATE (T_DATE, 'DD/MM/YYYY')
+    ;
+   ELSE
+      OPEN PV_REFCURSOR
+      FOR
+            SELECT CF.FULLNAME, NVL(CF.SHORTNAME,NULL) SHORTNAME, NVL(CF.ADDRESS,NULL) ADDRESS, NVL(CF.PHONE,NULL) PHONE,
+                NVL(CF.FAX,NULL) FAX, AF.AFACCTNO, NVL(CF.TRADINGNAME,NULL) TRADINGNAME, NVL(CF.REPNAME,NULL) REPNAME,
+                NVL(CF.REPIDCARDNO,NULL) REPIDCARDNO
+            FROM CFMAST CF, AFMAST AF
+            WHERE CF.CIFNO = AF.CIFNO
+                AND CF.DORF = 'F'   --Nuoc ngoai
+                AND CF.CIFTYPE <> '001' --To chuc
+                AND CF.CIFNO LIKE V_STRCIFNO
+                AND AF.CREATED_DATE >= TO_DATE (F_DATE, 'DD/MM/YYYY')
+                AND AF.CREATED_DATE <= TO_DATE (T_DATE, 'DD/MM/YYYY')
+    ;
+   END IF;
+
+ EXCEPTION
+   WHEN OTHERS
+   THEN
+      RAISE;
+END;
+/

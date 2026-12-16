@@ -1,0 +1,65 @@
+CREATE OR REPLACE FUNCTION               f_getcatxdesc
+  (
+     P_CAID IN VARCHAR2,
+     P_TXDESC_ORG IN VARCHAR2,
+     P_TRANID IN NUMBER DEFAULT 0
+   )
+  RETURN  VARCHAR2 IS
+   V_TXDESC VARCHAR2(500);
+   V_BUSDATE VARCHAR2(20);
+   V_TLTXCD VARCHAR2(5);
+   V_EN_CDCONTENT VARCHAR2(100) DEFAULT '';
+   V_COUNT NUMBER DEFAULT 0;
+   V_MSG VARCHAR2(40);
+BEGIN
+    V_BUSDATE := TO_CHAR(F_BUSDATE, 'DD/MM/YYYY');
+
+    SELECT COUNT(*) INTO V_COUNT FROM CATRAN WHERE TRANID = P_TRANID;
+    IF(V_COUNT = 0) THEN
+        SELECT ALLCODE.EN_CDCONTENT || '-' || SEC.SYMBOL || '-' || 'RECORD DATE: ' || TO_CHAR(A.REPORTDATE, 'DD/MM/YYYY')
+        || '-EVENT ID: ' ||  P_CAID  INTO V_TXDESC FROM CAMAST A LEFT JOIN ALLCODE ON  ALLCODE.CDTYPE = 'CAMAST'
+        AND ALLCODE.CDNAME = 'CATYPE' AND A.CATYPE = ALLCODE.CDVAL
+        INNER  JOIN SECURITIES SEC ON SEC.SECID = A.SECID
+        WHERE A.CAID = P_CAID;
+    ELSE
+        SELECT TLTXCD INTO V_TLTXCD FROM CATRAN WHERE TRANID = P_TRANID;
+        IF  V_TLTXCD IN ( '3362', '3363', '3364') THEN
+            Case
+                WHEN (V_TLTXCD = '3362') then V_EN_CDCONTENT := 'Bond coupon';
+                WHEN (V_TLTXCD = '3363') then V_EN_CDCONTENT := 'Bond coupon and redemption';
+                WHEN (V_TLTXCD = '3364') then V_MSG := 'Cash payment for fractional shares';
+            END CASE;
+            if (V_EN_CDCONTENT IS NULL) then
+                SELECT V_MSG||'-'|| CASE WHEN A.CATYPE = '08' AND A.CONVERTCATYPE = 'Quy?n chuy?n d?i' THEN 'Conversion of convertible bonds'
+               WHEN A.CATYPE = '08' AND A.CONVERTCATYPE = 'Quy?n hoán d?i' THEN 'Share conversion'
+                ELSE ALLCODE.EN_CDCONTENT END || '-' || SEC.SYMBOL || '-' || 'RECORD DATE: ' || TO_CHAR(A.REPORTDATE, 'DD/MM/YYYY')
+                || '-EVENT ID: ' ||  P_CAID  INTO V_TXDESC FROM CAMAST A LEFT JOIN ALLCODE ON  ALLCODE.CDTYPE = 'CAMAST'
+                AND ALLCODE.CDNAME = 'CATYPE' AND A.CATYPE = ALLCODE.CDVAL
+                INNER  JOIN SECURITIES SEC ON SEC.SECID = A.SECID
+                WHERE A.CAID = P_CAID;
+            else
+                SELECT V_EN_CDCONTENT || '-' || SEC.SYMBOL || '-' || 'RECORD DATE: ' || TO_CHAR(A.REPORTDATE, 'DD/MM/YYYY')
+                || '-EVENT ID: ' ||  P_CAID  INTO V_TXDESC FROM CAMAST A LEFT JOIN ALLCODE ON  ALLCODE.CDTYPE = 'CAMAST'
+                AND ALLCODE.CDNAME = 'CATYPE' AND A.CATYPE = ALLCODE.CDVAL
+                INNER  JOIN SECURITIES SEC ON SEC.SECID = A.SECID
+                WHERE A.CAID = P_CAID;
+            end if;
+        ELSE
+               SELECT CASE WHEN A.CATYPE = '08' AND A.CONVERTCATYPE = 'Quy?n chuy?n d?i' THEN 'Conversion of convertible bonds'
+               WHEN A.CATYPE = '08' AND A.CONVERTCATYPE = 'Quy?n hoán d?i' THEN 'Share conversion'
+                ELSE ALLCODE.EN_CDCONTENT END || '-' || SEC.SYMBOL || '-' || 'RECORD DATE: ' || TO_CHAR(A.REPORTDATE, 'DD/MM/YYYY')
+                || '-EVENT ID: ' ||  P_CAID  INTO V_TXDESC FROM CAMAST A LEFT JOIN ALLCODE ON  ALLCODE.CDTYPE = 'CAMAST'
+                AND ALLCODE.CDNAME = 'CATYPE' AND A.CATYPE = ALLCODE.CDVAL
+                INNER  JOIN SECURITIES SEC ON SEC.SECID = A.SECID
+                WHERE A.CAID = P_CAID;
+        END IF;
+
+    END IF;
+
+
+    RETURN V_TXDESC ;
+EXCEPTION
+   WHEN OTHERS THEN
+       RETURN P_TXDESC_ORG;
+END;
+/

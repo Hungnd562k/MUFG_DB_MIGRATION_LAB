@@ -1,0 +1,38 @@
+CREATE OR REPLACE FUNCTION               fnc_gtdm (
+   P_AFACCTID     IN NUMBER,
+   P_HISTDATE      IN VARCHAR2
+)
+   RETURN NUMBER
+IS
+    V_BUSDATE  VARCHAR2(20);
+    V_GTDM      NUMBER;
+BEGIN
+   -- LAY NGAY LAM VIEC HIEN TAI CUA HE THONG
+    SELECT TO_DATE(PARAMVALUE,'DD/MM/YYYY') INTO V_BUSDATE 
+    FROM SYSPARAMS WHERE PARAMNAME = 'BUSDATE' AND PARAMGRP = 'SYSTEM';  
+    
+    IF TO_DATE(P_HISTDATE,'DD/MM/YYYY') = V_BUSDATE THEN 
+        SELECT SUM((s.RECEIVINGQTTY + s.TRADEQTTY + s.MORTAGEQTTY + s.BLOCKEDQTTY + s.LISTINGQTTY) * t.basicprice) GTDM INTO V_GTDM
+        FROM semast s, securities_info t
+        WHERE s.deleted = 0 
+        AND s.secid = t.secid AND (s.RECEIVINGQTTY + s.TRADEQTTY + s.MORTAGEQTTY + s.BLOCKEDQTTY + s.LISTINGQTTY) <> 0
+        AND s.afacctid = P_AFACCTID;
+    ELSE
+        SELECT SUM((s.RECEIVINGQTTY + s.TRADEQTTY + s.MORTAGEQTTY + s.BLOCKEDQTTY + s.LISTINGQTTY) * t.basicprice) GTDM INTO V_GTDM
+        FROM semast_HIST s, securities_info_HIST t
+        WHERE s.deleted = 0 
+        AND s.secid = t.secid AND (s.RECEIVINGQTTY + s.TRADEQTTY + s.MORTAGEQTTY + s.BLOCKEDQTTY + s.LISTINGQTTY) <> 0
+        AND S.histdate = T.histdate 
+        AND s.afacctid = P_AFACCTID
+        AND S.histdate = TO_DATE(P_HISTDATE,'DD/MM/YYYY');
+
+    END IF;
+    
+    RETURN V_GTDM;
+    
+EXCEPTION
+   WHEN OTHERS
+   THEN
+      RETURN 0;
+END;
+/

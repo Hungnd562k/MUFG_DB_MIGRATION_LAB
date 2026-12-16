@@ -1,0 +1,160 @@
+CREATE OR REPLACE PACKAGE PKG_API_TRANHISTBYDATE
+  IS
+   PROCEDURE PROC_TRANHIST_INSERT
+  (
+    P_RETURN IN OUT NUMBER,
+    P_BANKACCOUNTNO IN  VARCHAR2 ,
+    P_BRANCH  IN VARCHAR2,
+    P_OFFICER_ID IN  VARCHAR2,
+    P_TRAN_TYPE  IN VARCHAR2,
+    P_PREVIOUS_BAL_AMT  IN NUMBER,
+    P_PRIMARY_SEQ_NO IN  VARCHAR2,
+    P_TERMINAL_ID  IN VARCHAR2,
+    P_CR_DR_MAINT_IND  IN VARCHAR2,
+    P_TRAN_AMT  IN VARCHAR2,
+    P_INTERNAL_KEY  IN VARCHAR2,
+    P_SEQ_NO  IN VARCHAR2,
+    P_SOURCE_TYPE  IN VARCHAR2,
+    P_CCY  IN VARCHAR2,
+    P_ACTUAL_BAL_AMT  IN VARCHAR2 ,
+    P_TRAN_DESC  IN VARCHAR2 ,
+    P_TRAN_DATE  IN VARCHAR2,
+    P_RATE_TYPE  IN VARCHAR2
+  );
+
+END;
+/
+
+CREATE OR REPLACE PACKAGE BODY PKG_API_TRANHISTBYDATE
+IS
+
+-- MODIFICATION HISTORY
+-- Dev         Date          Description
+-- LinhPH      08.08.2025    Sửa PROC_TRANHIST_INSERT Không sử dụng nữa vì bên bank không trả về thay vào đó check P_TRAN_AMT bank trả về âm thì là ghi giảm còn lại là ghi tăng
+-- ---------   ------  -------------------------------------------
+
+  PROCEDURE PROC_TRANHIST_INSERT
+  (
+    P_RETURN IN OUT NUMBER,
+    P_BANKACCOUNTNO IN  VARCHAR2 ,
+    P_BRANCH  IN VARCHAR2,
+    P_OFFICER_ID IN  VARCHAR2,
+    P_TRAN_TYPE  IN VARCHAR2,
+    P_PREVIOUS_BAL_AMT  IN NUMBER,
+    P_PRIMARY_SEQ_NO IN  VARCHAR2,
+    P_TERMINAL_ID  IN VARCHAR2,
+    P_CR_DR_MAINT_IND  IN VARCHAR2,--Không sử dụng nữa vì bên bank không trả về thay vào đó check P_TRAN_AMT bank trả về âm thì là ghi giảm còn lại là ghi tăng
+    P_TRAN_AMT  IN VARCHAR2,
+    P_INTERNAL_KEY  IN VARCHAR2,
+    P_SEQ_NO  IN VARCHAR2,
+    P_SOURCE_TYPE  IN VARCHAR2,
+    P_CCY  IN VARCHAR2,
+    P_ACTUAL_BAL_AMT  IN VARCHAR2 ,
+    P_TRAN_DESC  IN VARCHAR2 ,
+    P_TRAN_DATE  IN VARCHAR2,
+    P_RATE_TYPE  IN VARCHAR2
+  )
+  IS
+  V_COUNT NUMBER;
+  V_TRANDATE DATE ;
+  V_CR_DR_MAINT_IND VARCHAR2(1);
+  BEGIN
+    P_RETURN := 0;
+
+    IF INSTR(P_TRAN_AMT, '-') > 0 THEN
+        V_CR_DR_MAINT_IND := 'D';
+    ELSE
+        V_CR_DR_MAINT_IND := 'C';
+    END IF;
+
+    SELECT TO_DATE(P_TRAN_DATE, 'DD-MM-YYYY') INTO V_TRANDATE FROM DUAL;
+    SELECT COUNT(0) INTO V_COUNT FROM API_TRANHISTBYDATE  A WHERE a.BANKACCOUNTNO = TRIM(P_BANKACCOUNTNO)
+    AND a.SEQ_NO = TRIM(P_SEQ_NO) AND A.TRAN_DATE = TRIM(P_TRAN_DATE);
+    IF V_COUNT = 0 THEN
+        INSERT INTO API_TRANHISTBYDATE(
+            BANKACCOUNTNO  ,
+            BRANCH,
+            OFFICER_ID ,
+            TRAN_TYPE,
+            PREVIOUS_BAL_AMT,
+            PRIMARY_SEQ_NO,
+            TERMINAL_ID,
+            CR_DR_MAINT_IND,
+            TRAN_AMT,
+            INTERNAL_KEY ,
+            SEQ_NO,
+            SOURCE_TYPE ,
+            CCY,
+            ACTUAL_BAL_AMT,
+            TRAN_DESC,
+            TRAN_DATE,
+            RATE_TYPE
+            )
+            VALUES
+            (
+            P_BANKACCOUNTNO  ,
+            P_BRANCH,
+            P_OFFICER_ID ,
+            P_TRAN_TYPE,
+            P_PREVIOUS_BAL_AMT,
+            P_PRIMARY_SEQ_NO,
+            P_TERMINAL_ID,
+            V_CR_DR_MAINT_IND,
+            ABS(NVL(P_TRAN_AMT,'0')),
+            P_INTERNAL_KEY ,
+            P_SEQ_NO,
+            P_SOURCE_TYPE ,
+            P_CCY,
+            NVL(P_ACTUAL_BAL_AMT,'0'),
+            P_TRAN_DESC,
+            P_TRAN_DATE,
+            P_RATE_TYPE
+        );
+
+        BEGIN
+        -- sinh map du lieu vao bang noti VPB_MESSAGE
+
+        SELECT COUNT(0) INTO V_COUNT FROM TLLOGBANKOUT A WHERE A.CHAR30 = P_SEQ_NO ;
+        IF V_COUNT = 0 THEN
+
+          INSERT INTO VPB_MESSAGE (
+            ID,MASTERACCOUNTNUMBER,VIRTUALACCOUNTNUMBER,
+            VIRTUALNAME,
+            AMOUNT,
+            BOOKINGDATE,
+            TRANSACTIONDATE,TRANSACTIONID,REMARK,
+            CREATED_DATE,LASTEDIT_CHG,PROCESSED_DATE,
+            RECEIPTNAME,TRANSCODE,STATUS,
+            NOTES,CHAR01,CHAR02,
+            CHAR03,NUM01,NUM02,
+            NUM03,RECIPRECALACCOUNT,RECIPRECALACCOUNTNAME,
+            ATMREFNUM,BUSDATE,IS_REVERT)
+            VALUES(
+             SEQ_VPBMESSAGE.NEXTVAL,P_BANKACCOUNTNO,NULL,
+            NULL,
+            CASE WHEN TO_NUMBER( P_CR_DR_MAINT_IND) < 0 THEN  P_TRAN_AMT ELSE TO_CHAR(0 - TO_NUMBER(P_TRAN_AMT)) end ,
+            TO_CHAR(V_TRANDATE, 'yyyyMMdd'),
+            TO_CHAR(V_TRANDATE, 'ddMMyyyy'),P_SEQ_NO ,P_TRAN_DESC,
+            SYSDATE ,NULL,NULL,
+            NULL,NULL,'P',
+            NULL,'M',NULL,
+            NULL,29266,0,
+            0,NULL,NULL,
+            '',F_BUSDATE,NULL);
+          END IF;
+
+         EXCEPTION  WHEN OTHERS THEN
+
+            PKG_LOG.LOGMSG(' TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE  || ' SQLERRM:' ||SUBSTR(SQLERRM,1,500)) ;
+        END ;
+
+
+
+    END IF;
+
+    EXCEPTION  WHEN OTHERS THEN
+      P_RETURN:=-1 ;
+      PKG_LOG.LOGMSG(' TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE  || ' SQLERRM:' ||SUBSTR(SQLERRM,1,500)) ;
+  END;
+END;
+/

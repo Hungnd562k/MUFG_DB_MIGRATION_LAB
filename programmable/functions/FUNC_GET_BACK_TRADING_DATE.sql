@@ -1,0 +1,48 @@
+CREATE OR REPLACE FUNCTION               func_get_back_trading_date
+  (
+    P_DATE_IN IN DATE,
+    P_ADD_DATE IN  NUMBER,
+    P_CALENCAR_TYPE IN VARCHAR2 DEFAULT '02'
+  )
+  RETURN DATE
+ IS
+ VTEMPDATE DATE;
+ V_DATE DATE;
+ V_MAXDATE DATE;
+ VNEXTDATE DATE;
+ VCOUNT NUMBER;
+ V_NEW_DATE DATE;
+ V_STEP NUMBER DEFAULT 0;
+ V_COUNT NUMBER;
+BEGIN
+
+        VTEMPDATE := P_DATE_IN;
+        V_MAXDATE := '01-JAN-'||to_char(to_number(TO_CHAR(VTEMPDATE,'YYYY'))-1);
+        V_DATE := VTEMPDATE;
+        IF P_ADD_DATE <= 0 THEN
+          RETURN P_DATE_IN;
+        END IF;
+
+        WHILE V_DATE > V_MAXDATE
+        LOOP
+           V_DATE := V_DATE - 1;
+           SELECT COUNT(0) INTO V_COUNT FROM CALENDARS WHERE CLDRDATE = V_DATE;
+           IF V_COUNT = 0 THEN
+           -- NEU KHONG CO THI THOI
+               RETURN '01-JAN-0001';
+           END IF;
+            SELECT COUNT(*) INTO VCOUNT FROM CALENDARS WHERE CLDRDATE = V_DATE AND CLDRTYPE = P_CALENCAR_TYPE AND BUSDAY = 'Y';
+            IF VCOUNT > 0 THEN
+                VNEXTDATE := V_DATE;
+                V_STEP := V_STEP + 1;
+                EXIT WHEN VCOUNT > 0 AND V_STEP >= P_ADD_DATE ;
+             END IF;
+        END LOOP;
+
+    RETURN TRUNC(VNEXTDATE);
+
+EXCEPTION
+   WHEN OTHERS THEN
+      RETURN '01-JAN-0001';
+END;
+/

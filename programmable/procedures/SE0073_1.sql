@@ -1,0 +1,32 @@
+CREATE OR REPLACE PROCEDURE               se0073_1 (
+   PV_REFCURSOR   IN OUT   PKG_REPORT.REF_CURSOR,
+   OPT            IN       VARCHAR2,
+   BRID           IN       VARCHAR2,
+   AFACCTNO       IN       VARCHAR2,
+   --AFACCTNO2      IN       VARCHAR2,
+   P_VALUE_DATE         IN       VARCHAR2
+)
+IS
+
+-- ---------   ------  ------------------------------------------------
+   V_STROPTION     VARCHAR2 (50);    -- A: ALL; B: BRANCH; S: SUB-BRANCH
+   V_STRBRID       VARCHAR2 (40);    -- USED WHEN V_NUMOPTION > 0
+   V_AFACCTNO      VARCHAR2 (16);
+   V_COUNT NUMBER DEFAULT 0;
+
+
+BEGIN
+
+PKG_LOG.LOGMSG('SE007_1: ');
+   --SELECT COUNT(*) FROM AFMAST A WHERE A.afacctno = V_AFACCTNO AND A.deleted = 0;
+
+-- SE
+ OPEN PV_REFCURSOR for
+    SELECT P_VALUE_DATE AS HISTDATE FROM DUAL;
+EXCEPTION
+     WHEN OTHERS
+   THEN
+   PKG_LOG.LOGMSG('SE007_1 EXCEPTION: ');
+   RAISE;
+END;
+/

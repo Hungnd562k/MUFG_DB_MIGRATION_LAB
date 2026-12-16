@@ -1,0 +1,50 @@
+CREATE OR REPLACE FUNCTION               getafacctnolevel2id (PAFLEVEL1 IN VARCHAR2)
+   RETURN VARCHAR2
+IS
+   V_MIN        NUMBER := 0;
+   V_MAX        NUMBER := 0;
+   V_ID         VARCHAR2 (100) := '';
+   V_INTCOUNT   NUMBER := 1;
+BEGIN
+   BEGIN
+      SELECT TO_NUMBER (SUBSTR (MAX (AFACCTNO), 11, 6)) + 1
+        INTO V_MAX
+        FROM AFMAST
+       WHERE SUBSTR (AFACCTNO, 1, 10) = PAFLEVEL1 AND DELETED = 0;
+   EXCEPTION
+      WHEN OTHERS
+      THEN
+         V_MAX   := 0;
+   END;
+  IF V_MAX IS NULL THEN
+   V_MAX:=0;
+   END IF;
+   
+   WHILE V_MIN <= V_MAX
+   LOOP
+      V_ID    := PAFLEVEL1 || LPAD (V_MIN, 6, '0');
+--DBMS_OUTPUT.PUT_LINE(V_ID);
+      BEGIN
+         SELECT COUNT (1)
+           INTO V_INTCOUNT
+           FROM AFMAST
+          WHERE AFACCTNO = V_ID AND DELETED = 0;
+      EXCEPTION
+         WHEN OTHERS
+         THEN
+            V_INTCOUNT   := 1;
+      END;
+
+      EXIT WHEN V_INTCOUNT = 0;
+
+      V_MIN   := V_MIN + 1;
+   END LOOP;
+
+   RETURN V_ID;
+EXCEPTION
+   WHEN OTHERS
+   THEN
+      RETURN '';
+END;
+/* FORMATTED ON 16/04/2012 4:05:23 PM (QP5 V5.120.811.25008) */
+/

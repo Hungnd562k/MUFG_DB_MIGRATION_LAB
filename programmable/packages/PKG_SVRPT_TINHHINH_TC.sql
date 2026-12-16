@@ -1,0 +1,667 @@
+CREATE OR REPLACE PACKAGE                             pkg_svrpt_tinhhinh_tc
+IS TYPE TCURSOR IS REF CURSOR ;
+
+ PROCEDURE   PROC_TINHHINH_TAICHINH
+ (
+   PV_REFCURSOR IN OUT PKG_REPORT.REF_CURSOR,
+   OPT IN VARCHAR2,
+   BRID IN VARCHAR2,
+   P_AFACCTNO IN VARCHAR2,
+   P_FROMDATE IN VARCHAR2,
+   P_TODATE IN VARCHAR2,
+   P_ISPRINTBYYEAR IN NUMBER DEFAULT 1, -- Q IN THEO NAM, 0: KHAC NAM
+   P_PREV_FROMDATE IN VARCHAR2 DEFAULT '01/01/2019',-- TU NGAY KY TRUOC
+   P_PREV_TODATE IN VARCHAR2 DEFAULT '31/12/2019',
+   P_USERID IN VARCHAR2 DEFAULT '10'
+   );
+PROCEDURE   PROC_TINHHINH_TAICHINH_NIENDO
+ (
+   PV_REFCURSOR IN OUT PKG_REPORT.REF_CURSOR,
+   OPT IN VARCHAR2,
+   BRID IN VARCHAR2,
+   P_AFACCTNO IN VARCHAR2,
+   P_FROMDATE IN VARCHAR2,
+   P_TODATE IN VARCHAR2,
+   P_ISPRINTBYYEAR IN NUMBER DEFAULT 1, -- Q IN THEO NAM, 0: KHAC NAM
+   P_PREV_FROMDATE IN VARCHAR2 DEFAULT '01/01/2019',-- TU NGAY KY TRUOC
+   P_PREV_TODATE IN VARCHAR2 DEFAULT '31/12/2019',
+   P_USERID IN VARCHAR2 DEFAULT '10'
+   );
+END;
+/
+
+CREATE OR REPLACE PACKAGE BODY                             pkg_svrpt_tinhhinh_tc
+IS
+
+-- DU NO = 0, LUOGN TINH = 1, DU CO = 2
+-- BANG CAN DOI KE TOAN
+-- BEN MIS: NO = 0, CO = 1,LUONG TINH = 2
+ PROCEDURE   PROC_TINHHINH_TAICHINH
+ (
+   PV_REFCURSOR IN OUT PKG_REPORT.REF_CURSOR,
+   OPT IN VARCHAR2,
+   BRID IN VARCHAR2,
+   P_AFACCTNO IN VARCHAR2,
+   P_FROMDATE IN VARCHAR2,
+   P_TODATE IN VARCHAR2,
+   P_ISPRINTBYYEAR IN NUMBER DEFAULT 1, -- Q IN THEO NAM, 0: KHAC NAM
+   P_PREV_FROMDATE IN VARCHAR2 DEFAULT '01/01/2019',-- TU NGAY KY TRUOC
+   P_PREV_TODATE IN VARCHAR2 DEFAULT '31/12/2019',
+   P_USERID IN VARCHAR2 DEFAULT '10'
+   )
+   IS
+   V_CURSOR_REL  TCURSOR;
+   V_AFACCTID NUMBER;
+   V_COUNT NUMBER;
+   V_ACCOUNTINGSYSTEM VARCHAR2(5); -- THAM SO TAI KHOAN KE TOAN HE THONG
+ --  V_SUBACCOUNTINGSYSTEM VARCHAR2(5); -- THAM SO TAI KHOAN KE TOAN HE THONG
+   V_REPORTID VARCHAR2(100);
+   V_FROMDATE DATE;
+   V_TODATE DATE;
+   V_PREV_FROMDATE DATE;
+   V_PREV_TODATE DATE;
+   V_START_DATE DATE;
+   V_ITEMCODE VARCHAR2(50);
+   V_SUBITEMCODE VARCHAR2(50);
+   V_OPERATOR NUMBER (2);
+ --  V_SUMDETAILAMOUNT NUMBER DEFAULT 0;
+   --V_SUMDETAILPREVAMOUNT NUMBER DEFAULT 0;
+  -- V_DETAILAMOUNT NUMBER DEFAULT 0;
+  -- V_DETAILPREVAMOUNT NUMBER DEFAULT 0;
+   V_MAX_LEVEL_ITEM NUMBER DEFAULT 1;
+   V_UNIT_LEVEL NUMBER DEFAULT 2;
+   V_LOOP_INDEX NUMBER DEFAULT 1;
+   V_COUNTLEL NUMBER DEFAULT 1;
+   BEGIN
+    SELECT TO_DATE(PARAMVALUE,'DD/MM/YYYY') INTO V_START_DATE FROM SYSPARAMS A WHERE A.PARAMGRP= 'SV_DATE';
+
+    V_FROMDATE := TO_DATE(P_FROMDATE, 'DD/MM/YYYY');
+    V_TODATE := TO_DATE(P_TODATE, 'DD/MM/YYYY');
+    V_PREV_FROMDATE := TO_DATE(P_PREV_FROMDATE, 'DD/MM/YYYY');
+    V_PREV_TODATE := TO_DATE(P_PREV_TODATE, 'DD/MM/YYYY');
+
+    --V_ACCOUNTINGSYSTEM := PKG_SVRPT_COMMON.C_ACCOUNTINGSYSTEM;
+   -- V_SUBACCOUNTINGSYSTEM := PKG_SVRPT_COMMON.C_SUBACCOUNTINGSYSTEM;
+    V_REPORTID := '1';
+
+    SELECT MAX(ITEMLEVEL) INTO V_MAX_LEVEL_ITEM FROM SVRPT_FRTEMPLATE A
+    WHERE A.REPORTID = V_REPORTID;
+    SELECT COUNT(0) INTO V_COUNT FROM AFMAST A WHERE A.AFACCTNO = UPPER(P_AFACCTNO) AND DELETED = 0;
+    IF V_COUNT > 0 THEN
+      SELECT AFACCTID INTO V_AFACCTID  FROM AFMAST A WHERE A.AFACCTNO = UPPER(P_AFACCTNO) AND DELETED = 0;
+    END IF;
+
+   -- XA DU LIEU
+   DELETE FROM SVRPT_TMP_ACCOUNTBALANCE A WHERE A.USERID = P_USERID;
+   DELETE FROM SVRPT_TMP_BALANCE A WHERE A.USERID = P_USERID;
+   DELETE FROM SVRPT_TMP_GENERALLEDGER A WHERE A.USERID = P_USERID;
+   DELETE FROM SVRPT_TMP_TBLITEM A WHERE A.USERID = P_USERID;
+   DELETE FROM SVRPT_TMP_TBLMASTERDETAIL A WHERE A.USERID = P_USERID;
+   DELETE FROM SVRPT_TMP_GENERALLEDGER421 A WHERE A.USERID = P_USERID;
+   DELETE FROM SVRPT_TMP_RESULT  A WHERE A.USERID = P_USERID;
+ -- INSERT CHI TIEU CHI TIET VAO BANG SVRPT_TMP_TBLITEM
+
+  INSERT INTO SVRPT_TMP_TBLITEM
+   (ITEMID, ITEMCODE, ITEMINDEX, ITEMNAME, OPERATIONSIGN,
+    OPERANDSTRING, ACCOUNTNUMBERPERCENT,
+    CORRESPONDINGACCOUNTNUMBER,
+    ACCOUNTKIND, USERID, ACCOUNTNUMBER )
+    SELECT A.ITEMID, A.ITEMCODE, B.ITEMINDEX, B.ITEMNAME, A.OPERATIONSIGN,
+       A.OPERANDSTRING, A.ACCOUNTNUMBERLIKE,
+       A.CORRESPONDINGACCOUNTNUMBER,   TK.TAIKHOANCONGNO , P_USERID,
+       A.ACCOUNTNUMBER
+    FROM  SVRPT_FRTEMP_DETAIL A INNER JOIN SVRPT_FRTEMPLATE B ON A.ITEMID = B.ITEMID
+    LEFT JOIN TAIKHOAN TK ON TK.MA = A.ACCOUNTNUMBER AND NVL(TK.DELETED,0) = 0
+    WHERE B.REPORTID = V_REPORTID
+    AND B.FORMULATYPE = 0;
+
+  -- INSERT BANG TAM TAI KHOAN SO DU
+
+  INSERT INTO SVRPT_TMP_ACCOUNTBALANCE
+   ( ACCOUNTNUMBER, ACCOUNTCATEGORYKIND,   USERID )
+   SELECT DISTINCT  TK.MA, TK.TAIKHOANCONGNO,  P_USERID
+    FROM TAIKHOAN TK INNER JOIN SVRPT_TMP_TBLITEM B ON TK.MA LIKE  B.ACCOUNTNUMBERPERCENT AND TK.DELETED = 0 ;
+
+-- INSERT DL BANG SO DU THEO TAI KHOAN KE TOAN
+  --SVRPT_TMP_ACCOUNTBALANCE
+  dbms_output.put_line('V_FROMDATE'|| V_FROMDATE);
+    dbms_output.put_line('V_toDATE'|| V_toDATE);
+  INSERT INTO SVRPT_TMP_GENERALLEDGER ( ACCOUNTNUMBER,  ISOPN, DEBITAMOUNT,
+       CREDITAMOUNT, USERID)
+
+  SELECT ACCOUNTNUMBER,  ISOPN, NVL(SUM(GL.PSNO),0) AS  DEBITAMOUNT, NVL(SUM(GL.PSCO),0) AS CREDITAMOUNT, P_USERID
+  FROM (
+   SELECT GL.ACCOUNTNUMBER,   CASE WHEN  GL.NGAYCT < V_FROMDATE THEN 1 ELSE 0 END AS ISOPN,
+   GL.PSCO , GL.PSNO
+   FROM  SVTRAN GL   WHERE GL.AFACCTID  = V_AFACCTID AND GL.STATUS = 1 AND GL.DELETED = 0
+   ) GL
+   GROUP BY ACCOUNTNUMBER, ISOPN;
+
+  -- INSERT DL CHI TIEU VAO BANG SVRPT_TMP_BALANCE
+        INSERT INTO  SVRPT_TMP_BALANCE( ACCOUNTNUMBER, ACCOUNTCATEGORYKIND,
+         OPENINGDEBIT, OPENINGCREDIT, CLOSINGDEBIT,
+        CLOSINGCREDIT, USERID)
+         SELECT  GL.ACCOUNTNUMBER, A.ACCOUNTCATEGORYKIND ,
+                            SUM(CASE WHEN GL.ISOPN = 1
+                                     THEN DEBITAMOUNT - CREDITAMOUNT
+                                     ELSE 0
+                            END) OPENINGDEBIT ,
+                            0 ,
+                            SUM(DEBITAMOUNT - CREDITAMOUNT) CLOSINGDEBIT ,
+                            0,
+                            P_USERID
+
+                    FROM     SVRPT_TMP_GENERALLEDGER  GL
+                            INNER JOIN  SVRPT_TMP_ACCOUNTBALANCE A ON GL.ACCOUNTNUMBER = A.ACCOUNTNUMBER
+                    WHERE GL.USERID = P_USERID AND A.USERID = P_USERID
+                    GROUP BY GL.ACCOUNTNUMBER ,
+                            A.ACCOUNTCATEGORYKIND ;
+
+     --UPDATE DAU KY CUOI KY
+        -- VOI TAI KHOAN TINH CHAT CO  LUONG TINH VA NO  DAU KY < 0
+           UPDATE   SVRPT_TMP_BALANCE
+            SET     OPENINGCREDIT = OPENINGCREDIT-OPENINGDEBIT ,
+                    OPENINGDEBIT = 0
+            WHERE   (  ACCOUNTCATEGORYKIND = 2  OR ( ACCOUNTCATEGORYKIND =   1 AND OPENINGDEBIT < 0 ) )
+                   AND  USERID = P_USERID
+                   ;
+           --VOI TAI KHOAN TINH CHAT CO HOAC    LUONG TINH VA DAU KY < 0
+            UPDATE SVRPT_TMP_BALANCE
+            SET     CLOSINGCREDIT = CLOSINGCREDIT - CLOSINGDEBIT ,
+                    CLOSINGDEBIT = 0
+               WHERE   (  ACCOUNTCATEGORYKIND = 2  OR ( ACCOUNTCATEGORYKIND =   1 AND CLOSINGDEBIT < 0 ) )
+                   AND  USERID = P_USERID;
+
+        -- INSERT BANG TAM CHO CAC CHI TIEU CHI TIET
+        INSERT INTO SVRPT_TMP_TBLMASTERDETAIL(
+           ITEMID, DETAILITEMID, OPERATIONSIGN, GRADE,
+        OPENINGAMOUNT, CLOSINGAMOUNT, ITEMLEVEL, ITEMCODE, USERID)
+          SELECT  I.ITEMID ,
+                NULL ,
+                1 ,
+                -1 -- LA CH? TIEU CHI TI?T
+                ,
+                SUM(( CASE SUBSTR( I.OPERANDSTRING,0,4)
+                        WHEN 'DUNO'
+                        THEN -- N?U TAI KHO?N CO THI = 0, TAI KHO?N N? HO?C L??NG TINH THI N? - CO
+                              CASE I.AccountKind
+                                   WHEN 2 THEN 0
+                                    WHEN 0
+                               THEN I.OPENINGDEBIT
+                                    - I.OPENINGCREDIT
+                               ELSE CASE WHEN I.OPENINGDEBIT
+                                              - I.OPENINGCREDIT > 0
+                                         THEN I.OPENINGDEBIT
+                                              - I.OPENINGCREDIT
+                                         ELSE 0
+                                    END
+                             END
+
+                        WHEN 'DUCO'
+                        -- neu la tai khoan no thi = 0,
+                        THEN CASE I.ACCOUNTKIND
+                              WHEN 0 THEN 0
+                                  WHEN 2
+                               THEN I.OPENINGCREDIT
+                                    - I.OPENINGDEBIT
+                               ELSE CASE WHEN I.OPENINGCREDIT
+                                              - I.OPENINGDEBIT > 0
+                                         THEN I.OPENINGCREDIT
+                                              - I.OPENINGDEBIT
+                                         ELSE 0
+                                    END
+                             END
+
+                        ELSE CASE WHEN SUBSTR(I.OPERANDSTRING,0, 4) = 'DUNO'
+                                  THEN I.OPENINGDEBIT
+                                  ELSE I.OPENINGCREDIT
+                             END
+                      END ) * I.OPERATIONSIGN) AS OPENINGAMOUNT ,
+                SUM(( CASE SUBSTR( I.OPERANDSTRING,0,4)
+                        WHEN 'DUNO'
+                       THEN CASE I.Accountkind
+                            WHEN 2 THEN 0
+                               WHEN 0
+                               THEN I.CLOSINGDEBIT
+                                    - I.CLOSINGCREDIT
+                               ELSE CASE WHEN I.CLOSINGDEBIT
+                                              - I.CLOSINGCREDIT > 0
+                                         THEN I.CLOSINGDEBIT
+                                              - I.CLOSINGCREDIT
+                                         ELSE 0
+                                    END
+                             END
+
+                        WHEN 'DUCO'
+                        THEN CASE I.AccountKind
+                                           WHEN 0 THEN 0
+                                           WHEN 2
+                               THEN I.CLOSINGCREDIT
+                                    - I.CLOSINGDEBIT
+                               ELSE CASE WHEN I.CLOSINGCREDIT
+                                              - I.CLOSINGDEBIT > 0
+                                         THEN I.CLOSINGCREDIT
+                                              - I.CLOSINGDEBIT
+                                         ELSE 0
+                                    END
+                             END
+                        ELSE CASE WHEN SUBSTR(I.OPERANDSTRING,0, 4) = 'DUNO'
+                                  THEN I.CLOSINGDEBIT
+                                  ELSE I.CLOSINGCREDIT
+                             END
+                      END ) * I.OPERATIONSIGN) AS CLOSINGAMOUNT,
+                      1,-- LEVEL 1
+                      I.ITEMCODE,
+                      P_USERID
+        FROM    ( SELECT    I.ITEMID ,
+                            I.ITEMCODE,
+                            I.OPERANDSTRING ,
+                            I.OPERATIONSIGN ,
+                            I.ACCOUNTNUMBER ,
+                            I.ACCOUNTKIND ,
+                            NVL(SUM(B.OPENINGDEBIT),0) AS OPENINGDEBIT ,
+                            NVL(SUM(B.OPENINGCREDIT),0) AS OPENINGCREDIT ,
+                            NVL(SUM(B.CLOSINGDEBIT),0) AS CLOSINGDEBIT ,
+                            NVL(SUM(B.CLOSINGCREDIT),0) AS CLOSINGCREDIT
+                  FROM      SVRPT_TMP_TBLITEM I
+                            LEFT JOIN SVRPT_TMP_BALANCE B ON B.ACCOUNTNUMBER LIKE I.ACCOUNTNUMBERPERCENT
+
+                                                  AND B.USERID = P_USERID AND I.USERID = P_USERID
+                                                  AND I.ACCOUNTNUMBER IS NOT NULL
+                            WHERE 1=1
+                  GROUP BY  I.ITEMID ,
+                            I.ITEMCODE,
+                            I.OPERANDSTRING ,
+                            I.OPERATIONSIGN ,
+                            I.ACCOUNTNUMBER ,
+                            I.ACCOUNTKIND
+                ) I
+                /* THEM DI?U KI?N CH?N THEO NAM HO?C KHAC NAM.*/
+                LEFT JOIN SVRPT_TMP_GENERALLEDGER421 C ON I.OPERANDSTRING = C.OPERANDSTRING AND C.USERID = P_USERID
+                WHERE 1=1
+        GROUP BY I.ITEMID, I.ITEMCODE;
+
+
+        -- INSERT CAC CHI TIEU TONG HOP
+          INSERT INTO SVRPT_TMP_TBLMASTERDETAIL(
+           ITEMID,  GRADE,  OPENINGAMOUNT, CLOSINGAMOUNT, ITEMLEVEL, ITEMCODE,  USERID)
+         SELECT A.ITEMID, 0,
+         0, 0, A.ITEMLEVEL, A.ITEMCODE,   P_USERID
+          FROM SVRPT_FRTEMPLATE  A
+         WHERE A.FORMULATYPE = 1 AND A.REPORTID = V_REPORTID
+         ;
+
+  -- LAY RA DU LIEU KET QUA
+
+         INSERT INTO SVRPT_TMP_RESULT ( USERID, ITEMID, ITEMCODE, ITEMNAME, ITEMNAME_EN,
+       ITEMINDEX, DESCRIPTION, FORMULATYPE, FORMULAFRONTEND,
+       ISHIDDEN, ISBOLD, ISITALIC, CATEGORY, AMOUNT,
+       PREVAMOUNT, ITEMLEVEL)
+       SELECT P_USERID, A.ITEMID, A.ITEMCODE, A.ITEMNAME, A.ITEMNAME_EN,
+       A.ITEMINDEX, A.DESCRIPTION, A.FORMULATYPE, A.FORMULAFRONTEND,
+       A.ISHIDDEN, A.ISBOLD, A.ISITALIC, A.CATEGORY, B.AMOUNT, B.PREVAMOUNT, NVL(A.ITEMLEVEL,0)
+       FROM SVRPT_FRTEMPLATE A INNER JOIN
+       (
+        SELECT ITEMID, ITEMCODE, ITEMLEVEL,
+       NVL(SUM(OPENINGAMOUNT * OPERATIONSIGN),0) AS PREVAMOUNT,
+       NVL(SUM(CLOSINGAMOUNT * OPERATIONSIGN),0) AS AMOUNT
+       FROM SVRPT_TMP_TBLMASTERDETAIL A
+       WHERE A.USERID = P_USERID
+       GROUP BY ITEMID, ITEMCODE, ITEMLEVEL
+       ) B ON A.ITEMID = B.ITEMID AND    A.REPORTID = V_REPORTID
+       WHERE 1 = 1 ;
+
+
+
+
+      FOR V_LOOP_INDEX IN REVERSE V_UNIT_LEVEL .. V_MAX_LEVEL_ITEM
+      LOOP
+      -- dbms_output.put_line('V_UNIT_LEVEL'||V_UNIT_LEVEL);
+            V_COUNTLEL := V_COUNTLEL + 1;
+           PKG_SVRPT_COMMON.PROC_CALC_ITEM_PARENT(P_USERID,   V_COUNTLEL, V_REPORTID, V_ACCOUNTINGSYSTEM);
+
+      END LOOP;
+
+
+    COMMIT;
+   OPEN PV_REFCURSOR FOR SELECT  A.ITEMCODE  ,
+    A.ITEMNAME  ,
+          A.DESCRIPTION  ,
+          A.AMOUNT  ,
+          A.PREVAMOUNT  ,
+           ISHIDDEN,
+          ISBOLD, ISITALIC
+     FROM SVRPT_TMP_RESULT A WHERE A.USERID = P_USERID  ORDER BY A.ITEMINDEX;
+
+dbms_output.put_line('ket thuc');
+ EXCEPTION WHEN OTHERS THEN
+   OPEN PV_REFCURSOR FOR SELECT  A.ITEMCODE  ,
+    A.ITEMNAME,
+          A.DESCRIPTION  ,
+          A.AMOUNT ,
+          A.PREVAMOUNT  ,
+          ISHIDDEN,
+          ISBOLD, ISITALIC
+     FROM SVRPT_TMP_RESULT A WHERE A.USERID = P_USERID  ORDER BY A.ITEMINDEX;
+      ROLLBACK;
+ RAISE;
+
+ END;
+
+
+PROCEDURE   PROC_TINHHINH_TAICHINH_NIENDO
+ (
+   PV_REFCURSOR IN OUT PKG_REPORT.REF_CURSOR,
+   OPT IN VARCHAR2,
+   BRID IN VARCHAR2,
+   P_AFACCTNO IN VARCHAR2,
+   P_FROMDATE IN VARCHAR2,
+   P_TODATE IN VARCHAR2,
+   P_ISPRINTBYYEAR IN NUMBER DEFAULT 1, -- Q IN THEO NAM, 0: KHAC NAM
+   P_PREV_FROMDATE IN VARCHAR2 DEFAULT '01/01/2019',-- TU NGAY KY TRUOC
+   P_PREV_TODATE IN VARCHAR2 DEFAULT '31/12/2019',
+   P_USERID IN VARCHAR2 DEFAULT '10'
+   )
+   IS
+   V_CURSOR_REL  TCURSOR;
+   V_AFACCTID NUMBER;
+   V_COUNT NUMBER;
+   V_ACCOUNTINGSYSTEM VARCHAR2(5); -- THAM SO TAI KHOAN KE TOAN HE THONG
+ --  V_SUBACCOUNTINGSYSTEM VARCHAR2(5); -- THAM SO TAI KHOAN KE TOAN HE THONG
+   V_REPORTID VARCHAR2(100);
+   V_FROMDATE DATE;
+   V_TODATE DATE;
+   V_PREV_FROMDATE DATE;
+   V_PREV_TODATE DATE;
+   V_START_DATE DATE;
+   V_ITEMCODE VARCHAR2(50);
+   V_SUBITEMCODE VARCHAR2(50);
+   V_OPERATOR NUMBER (2);
+ --  V_SUMDETAILAMOUNT NUMBER DEFAULT 0;
+   --V_SUMDETAILPREVAMOUNT NUMBER DEFAULT 0;
+  -- V_DETAILAMOUNT NUMBER DEFAULT 0;
+  -- V_DETAILPREVAMOUNT NUMBER DEFAULT 0;
+   V_MAX_LEVEL_ITEM NUMBER DEFAULT 1;
+   V_UNIT_LEVEL NUMBER DEFAULT 2;
+   V_LOOP_INDEX NUMBER DEFAULT 1;
+   V_COUNTLEL NUMBER DEFAULT 1;
+   BEGIN
+    V_REPORTID := '9';
+    SELECT TO_DATE(PARAMVALUE,'DD/MM/YYYY') INTO V_START_DATE FROM SYSPARAMS A WHERE A.PARAMGRP= 'SV_DATE';
+
+    V_FROMDATE := TO_DATE(P_FROMDATE, 'DD/MM/YYYY');
+    V_TODATE := TO_DATE(P_TODATE, 'DD/MM/YYYY');
+    V_PREV_FROMDATE := TO_DATE(P_PREV_FROMDATE, 'DD/MM/YYYY');
+    V_PREV_TODATE := TO_DATE(P_PREV_TODATE, 'DD/MM/YYYY');
+
+    --V_ACCOUNTINGSYSTEM := PKG_SVRPT_COMMON.C_ACCOUNTINGSYSTEM;
+   -- V_SUBACCOUNTINGSYSTEM := PKG_SVRPT_COMMON.C_SUBACCOUNTINGSYSTEM;
+
+
+    SELECT MAX(ITEMLEVEL) INTO V_MAX_LEVEL_ITEM FROM SVRPT_FRTEMPLATE A
+    WHERE A.REPORTID = V_REPORTID;
+    SELECT COUNT(0) INTO V_COUNT FROM AFMAST A WHERE A.AFACCTNO = UPPER(P_AFACCTNO) AND DELETED = 0;
+    IF V_COUNT > 0 THEN
+      SELECT AFACCTID INTO V_AFACCTID  FROM AFMAST A WHERE A.AFACCTNO = UPPER(P_AFACCTNO) AND DELETED = 0;
+    END IF;
+
+   -- XA DU LIEU
+   DELETE FROM SVRPT_TMP_ACCOUNTBALANCE A WHERE A.USERID = P_USERID;
+   DELETE FROM SVRPT_TMP_BALANCE A WHERE A.USERID = P_USERID;
+   DELETE FROM SVRPT_TMP_GENERALLEDGER A WHERE A.USERID = P_USERID;
+   DELETE FROM SVRPT_TMP_TBLITEM A WHERE A.USERID = P_USERID;
+   DELETE FROM SVRPT_TMP_TBLMASTERDETAIL A WHERE A.USERID = P_USERID;
+   DELETE FROM SVRPT_TMP_GENERALLEDGER421 A WHERE A.USERID = P_USERID;
+   DELETE FROM SVRPT_TMP_RESULT  A WHERE A.USERID = P_USERID;
+ -- INSERT CHI TIEU CHI TIET VAO BANG SVRPT_TMP_TBLITEM
+
+  INSERT INTO SVRPT_TMP_TBLITEM
+   (ITEMID, ITEMCODE, ITEMINDEX, ITEMNAME, OPERATIONSIGN,
+    OPERANDSTRING, ACCOUNTNUMBERPERCENT,
+    CORRESPONDINGACCOUNTNUMBER,
+    ACCOUNTKIND, USERID, ACCOUNTNUMBER )
+    SELECT A.ITEMID, A.ITEMCODE, B.ITEMINDEX, B.ITEMNAME, A.OPERATIONSIGN,
+       A.OPERANDSTRING, A.ACCOUNTNUMBERLIKE,
+       A.CORRESPONDINGACCOUNTNUMBER,   TK.TAIKHOANCONGNO , P_USERID,
+       A.ACCOUNTNUMBER
+    FROM  SVRPT_FRTEMP_DETAIL A INNER JOIN SVRPT_FRTEMPLATE B ON A.ITEMID = B.ITEMID
+    LEFT JOIN TAIKHOAN TK ON TK.MA = A.ACCOUNTNUMBER AND NVL(TK.DELETED,0) = 0
+    WHERE B.REPORTID = V_REPORTID
+    AND B.FORMULATYPE = 0;
+
+  -- INSERT BANG TAM TAI KHOAN SO DU
+
+  INSERT INTO SVRPT_TMP_ACCOUNTBALANCE
+   ( ACCOUNTNUMBER, ACCOUNTCATEGORYKIND,   USERID )
+   SELECT DISTINCT  TK.MA, TK.TAIKHOANCONGNO,  P_USERID
+    FROM TAIKHOAN TK INNER JOIN SVRPT_TMP_TBLITEM B ON TK.MA LIKE  B.ACCOUNTNUMBERPERCENT AND TK.DELETED = 0 ;
+
+-- INSERT DL BANG SO DU THEO TAI KHOAN KE TOAN
+  --SVRPT_TMP_ACCOUNTBALANCE
+  dbms_output.put_line('V_FROMDATE'|| V_FROMDATE);
+    dbms_output.put_line('V_toDATE'|| V_toDATE);
+  INSERT INTO SVRPT_TMP_GENERALLEDGER ( ACCOUNTNUMBER,  ISOPN, DEBITAMOUNT,
+       CREDITAMOUNT, USERID)
+
+  SELECT ACCOUNTNUMBER,  ISOPN, NVL(SUM(GL.PSNO),0) AS  DEBITAMOUNT, NVL(SUM(GL.PSCO),0) AS CREDITAMOUNT, P_USERID
+  FROM (
+   SELECT GL.ACCOUNTNUMBER,   CASE WHEN  GL.NGAYCT < V_FROMDATE THEN 1 ELSE 0 END AS ISOPN,
+   GL.PSCO , GL.PSNO
+   FROM  SVTRAN GL   WHERE GL.AFACCTID  = V_AFACCTID AND GL.STATUS = 1 AND GL.DELETED = 0
+   ) GL
+   GROUP BY ACCOUNTNUMBER, ISOPN;
+
+  -- INSERT DL CHI TIEU VAO BANG SVRPT_TMP_BALANCE
+        INSERT INTO  SVRPT_TMP_BALANCE( ACCOUNTNUMBER, ACCOUNTCATEGORYKIND,
+         OPENINGDEBIT, OPENINGCREDIT, CLOSINGDEBIT,
+        CLOSINGCREDIT, USERID)
+         SELECT  GL.ACCOUNTNUMBER, A.ACCOUNTCATEGORYKIND ,
+                            SUM(CASE WHEN GL.ISOPN = 1
+                                     THEN DEBITAMOUNT - CREDITAMOUNT
+                                     ELSE 0
+                            END) OPENINGDEBIT ,
+                            0 ,
+                            SUM(DEBITAMOUNT - CREDITAMOUNT) CLOSINGDEBIT ,
+                            0,
+                            P_USERID
+
+                    FROM     SVRPT_TMP_GENERALLEDGER  GL
+                            INNER JOIN  SVRPT_TMP_ACCOUNTBALANCE A ON GL.ACCOUNTNUMBER = A.ACCOUNTNUMBER
+                    WHERE GL.USERID = P_USERID AND A.USERID = P_USERID
+                    GROUP BY GL.ACCOUNTNUMBER ,
+                            A.ACCOUNTCATEGORYKIND ;
+
+     --UPDATE DAU KY CUOI KY
+        -- VOI TAI KHOAN TINH CHAT CO  LUONG TINH VA NO  DAU KY < 0
+           UPDATE   SVRPT_TMP_BALANCE
+            SET     OPENINGCREDIT = OPENINGCREDIT-OPENINGDEBIT ,
+                    OPENINGDEBIT = 0
+            WHERE   (  ACCOUNTCATEGORYKIND = 2  OR ( ACCOUNTCATEGORYKIND =   1 AND OPENINGDEBIT < 0 ) )
+                   AND  USERID = P_USERID
+                   ;
+           --VOI TAI KHOAN TINH CHAT CO HOAC    LUONG TINH VA DAU KY < 0
+            UPDATE SVRPT_TMP_BALANCE
+            SET     CLOSINGCREDIT = CLOSINGCREDIT - CLOSINGDEBIT ,
+                    CLOSINGDEBIT = 0
+               WHERE   (  ACCOUNTCATEGORYKIND = 2  OR ( ACCOUNTCATEGORYKIND =   1 AND CLOSINGDEBIT < 0 ) )
+                   AND  USERID = P_USERID;
+
+        -- INSERT BANG TAM CHO CAC CHI TIEU CHI TIET
+        INSERT INTO SVRPT_TMP_TBLMASTERDETAIL(
+           ITEMID, DETAILITEMID, OPERATIONSIGN, GRADE,
+        OPENINGAMOUNT, CLOSINGAMOUNT, ITEMLEVEL, ITEMCODE, USERID)
+          SELECT  I.ITEMID ,
+                NULL ,
+                1 ,
+                -1 -- LA CH? TIEU CHI TI?T
+                ,
+                SUM(( CASE SUBSTR( I.OPERANDSTRING,0,4)
+                        WHEN 'DUNO'
+                        THEN -- N?U TAI KHO?N CO THI = 0, TAI KHO?N N? HO?C L??NG TINH THI N? - CO
+                              CASE I.AccountKind
+                                   WHEN 2 THEN 0
+                                    WHEN 0
+                               THEN I.OPENINGDEBIT
+                                    - I.OPENINGCREDIT
+                               ELSE CASE WHEN I.OPENINGDEBIT
+                                              - I.OPENINGCREDIT > 0
+                                         THEN I.OPENINGDEBIT
+                                              - I.OPENINGCREDIT
+                                         ELSE 0
+                                    END
+                             END
+
+                        WHEN 'DUCO'
+                        -- neu la tai khoan no thi = 0,
+                        THEN CASE I.ACCOUNTKIND
+                              WHEN 0 THEN 0
+                                  WHEN 2
+                               THEN I.OPENINGCREDIT
+                                    - I.OPENINGDEBIT
+                               ELSE CASE WHEN I.OPENINGCREDIT
+                                              - I.OPENINGDEBIT > 0
+                                         THEN I.OPENINGCREDIT
+                                              - I.OPENINGDEBIT
+                                         ELSE 0
+                                    END
+                             END
+
+                        ELSE CASE WHEN SUBSTR(I.OPERANDSTRING,0, 4) = 'DUNO'
+                                  THEN I.OPENINGDEBIT
+                                  ELSE I.OPENINGCREDIT
+                             END
+                      END ) * I.OPERATIONSIGN) AS OPENINGAMOUNT ,
+                SUM(( CASE SUBSTR( I.OPERANDSTRING,0,4)
+                        WHEN 'DUNO'
+                       THEN CASE I.Accountkind
+                            WHEN 2 THEN 0
+                               WHEN 0
+                               THEN I.CLOSINGDEBIT
+                                    - I.CLOSINGCREDIT
+                               ELSE CASE WHEN I.CLOSINGDEBIT
+                                              - I.CLOSINGCREDIT > 0
+                                         THEN I.CLOSINGDEBIT
+                                              - I.CLOSINGCREDIT
+                                         ELSE 0
+                                    END
+                             END
+
+                        WHEN 'DUCO'
+                        THEN CASE I.AccountKind
+                                           WHEN 0 THEN 0
+                                           WHEN 2
+                               THEN I.CLOSINGCREDIT
+                                    - I.CLOSINGDEBIT
+                               ELSE CASE WHEN I.CLOSINGCREDIT
+                                              - I.CLOSINGDEBIT > 0
+                                         THEN I.CLOSINGCREDIT
+                                              - I.CLOSINGDEBIT
+                                         ELSE 0
+                                    END
+                             END
+                        ELSE CASE WHEN SUBSTR(I.OPERANDSTRING,0, 4) = 'DUNO'
+                                  THEN I.CLOSINGDEBIT
+                                  ELSE I.CLOSINGCREDIT
+                             END
+                      END ) * I.OPERATIONSIGN) AS CLOSINGAMOUNT,
+                      1,-- LEVEL 1
+                      I.ITEMCODE,
+                      P_USERID
+        FROM    ( SELECT    I.ITEMID ,
+                            I.ITEMCODE,
+                            I.OPERANDSTRING ,
+                            I.OPERATIONSIGN ,
+                            I.ACCOUNTNUMBER ,
+                            I.ACCOUNTKIND ,
+                            NVL(SUM(B.OPENINGDEBIT),0) AS OPENINGDEBIT ,
+                            NVL(SUM(B.OPENINGCREDIT),0) AS OPENINGCREDIT ,
+                            NVL(SUM(B.CLOSINGDEBIT),0) AS CLOSINGDEBIT ,
+                            NVL(SUM(B.CLOSINGCREDIT),0) AS CLOSINGCREDIT
+                  FROM      SVRPT_TMP_TBLITEM I
+                            LEFT JOIN SVRPT_TMP_BALANCE B ON B.ACCOUNTNUMBER LIKE I.ACCOUNTNUMBERPERCENT
+
+                                                  AND B.USERID = P_USERID AND I.USERID = P_USERID
+                                                  AND I.ACCOUNTNUMBER IS NOT NULL
+                            WHERE 1=1
+                  GROUP BY  I.ITEMID ,
+                            I.ITEMCODE,
+                            I.OPERANDSTRING ,
+                            I.OPERATIONSIGN ,
+                            I.ACCOUNTNUMBER ,
+                            I.ACCOUNTKIND
+                ) I
+                /* THEM DI?U KI?N CH?N THEO NAM HO?C KHAC NAM.*/
+                LEFT JOIN SVRPT_TMP_GENERALLEDGER421 C ON I.OPERANDSTRING = C.OPERANDSTRING AND C.USERID = P_USERID
+                WHERE 1=1
+        GROUP BY I.ITEMID, I.ITEMCODE;
+
+
+        -- INSERT CAC CHI TIEU TONG HOP
+          INSERT INTO SVRPT_TMP_TBLMASTERDETAIL(
+           ITEMID,  GRADE,  OPENINGAMOUNT, CLOSINGAMOUNT, ITEMLEVEL, ITEMCODE,  USERID)
+         SELECT A.ITEMID, 0,
+         0, 0, A.ITEMLEVEL, A.ITEMCODE,   P_USERID
+          FROM SVRPT_FRTEMPLATE  A
+         WHERE A.FORMULATYPE = 1 AND A.REPORTID = V_REPORTID
+         ;
+
+  -- LAY RA DU LIEU KET QUA
+
+         INSERT INTO SVRPT_TMP_RESULT ( USERID, ITEMID, ITEMCODE, ITEMNAME, ITEMNAME_EN,
+       ITEMINDEX, DESCRIPTION, FORMULATYPE, FORMULAFRONTEND,
+       ISHIDDEN, ISBOLD, ISITALIC, CATEGORY, AMOUNT,
+       PREVAMOUNT, ITEMLEVEL)
+       SELECT P_USERID, A.ITEMID, A.ITEMCODE, A.ITEMNAME, A.ITEMNAME_EN,
+       A.ITEMINDEX, A.DESCRIPTION, A.FORMULATYPE, A.FORMULAFRONTEND,
+       A.ISHIDDEN, A.ISBOLD, A.ISITALIC, A.CATEGORY, B.AMOUNT, B.PREVAMOUNT, NVL(A.ITEMLEVEL,0)
+       FROM SVRPT_FRTEMPLATE A INNER JOIN
+       (
+        SELECT ITEMID, ITEMCODE, ITEMLEVEL,
+       NVL(SUM(OPENINGAMOUNT * OPERATIONSIGN),0) AS PREVAMOUNT,
+       NVL(SUM(CLOSINGAMOUNT * OPERATIONSIGN),0) AS AMOUNT
+       FROM SVRPT_TMP_TBLMASTERDETAIL A
+       WHERE A.USERID = P_USERID
+       GROUP BY ITEMID, ITEMCODE, ITEMLEVEL
+       ) B ON A.ITEMID = B.ITEMID AND    A.REPORTID = V_REPORTID
+       WHERE 1 = 1 ;
+
+
+
+
+      FOR V_LOOP_INDEX IN REVERSE V_UNIT_LEVEL .. V_MAX_LEVEL_ITEM
+      LOOP
+      -- dbms_output.put_line('V_UNIT_LEVEL'||V_UNIT_LEVEL);
+            V_COUNTLEL := V_COUNTLEL + 1;
+           PKG_SVRPT_COMMON.PROC_CALC_ITEM_PARENT(P_USERID,   V_COUNTLEL, V_REPORTID, V_ACCOUNTINGSYSTEM);
+
+      END LOOP;
+
+
+    COMMIT;
+   OPEN PV_REFCURSOR FOR SELECT  A.ITEMCODE  ,
+    A.ITEMNAME  ,
+          A.DESCRIPTION  ,
+          A.AMOUNT  ,
+          A.PREVAMOUNT  ,
+           ISHIDDEN,
+          ISBOLD, ISITALIC
+     FROM SVRPT_TMP_RESULT A WHERE A.USERID = P_USERID  ORDER BY A.ITEMINDEX;
+
+dbms_output.put_line('ket thuc');
+ EXCEPTION WHEN OTHERS THEN
+   OPEN PV_REFCURSOR FOR SELECT  A.ITEMCODE  ,
+    A.ITEMNAME,
+          A.DESCRIPTION  ,
+          A.AMOUNT ,
+          A.PREVAMOUNT  ,
+          ISHIDDEN,
+          ISBOLD, ISITALIC
+     FROM SVRPT_TMP_RESULT A WHERE A.USERID = P_USERID  ORDER BY A.ITEMINDEX;
+      ROLLBACK;
+ RAISE;
+
+ END;
+
+
+END;
+/

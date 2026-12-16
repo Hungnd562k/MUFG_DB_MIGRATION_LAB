@@ -1,0 +1,17 @@
+CREATE OR REPLACE FUNCTION               f_check_json
+  (
+     P_INPUT IN VARCHAR2
+  )
+  RETURN  NUMBER IS
+  V_IS_JSON NUMBER DEFAULT 0;
+BEGIN
+    IF P_INPUT IS JSON THEN
+       V_IS_JSON := 1;
+    END IF;
+    RETURN  V_IS_JSON;
+EXCEPTION
+   WHEN OTHERS  THEN
+       V_IS_JSON := 0 ;
+        RETURN  V_IS_JSON;
+END;
+/

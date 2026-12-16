@@ -1,0 +1,91 @@
+CREATE OR REPLACE PROCEDURE                             insert_caqtty_temp
+(
+P_FROM_DATE IN VARCHAR2,
+P_TO_DATE IN VARCHAR2,
+P_TELERID IN VARCHAR2,
+P_ERR OUT NUMBER
+)
+IS
+  TYPE TCURSOR IS REF CURSOR ;
+ -- Hungtd sua insert tung ngay hist date  vao CAQTTY_TEMP
+
+  V_AFACCTID NUMBER;
+  V_SECID NUMBER;
+  V_QTTY NUMBER;
+  V_HIST_DATE DATE;
+  V_STEP NUMBER;
+  V_REPORT_DATE DATE;
+  V_ACTION_DATE DATE;
+  V_TOTAL_DAY NUMBER;
+  V_BEGIN_DATE DATE;
+  V_CASTATUS VARCHAR2(10);
+  V_CURSOR_VIEW_CAQTTY TCURSOR;
+  V_SQL VARCHAR2(1000);
+  V_FROM_DATE VARCHAR2(100);
+  V_TO_DATE VARCHAR2(100);
+  V_CONDITION VARCHAR2(1000);
+BEGIN
+
+ V_FROM_DATE:= P_FROM_DATE;
+ V_TO_DATE := P_TO_DATE;
+
+ -- Truong hop neu 2 ngay = nhau, thi to_date = ngay lon nhat de tranh truong hop loi
+ IF V_FROM_DATE = V_TO_DATE THEN
+ V_TO_DATE := '31-12-2050';
+ END IF;
+
+ IF LENGTH( V_FROM_DATE) > 0 THEN
+  V_CONDITION:= V_CONDITION ||  ' AND ( REPORTDATE >= TO_DATE(''' || V_FROM_DATE || ''', ''DD/MM/YYYY'') AND  REPORTDATE <= TO_DATE(''' || V_TO_DATE || ''', ''DD/MM/YYYY'')) ' ;
+ END IF;
+
+ IF LENGTH( V_TO_DATE) >  0 THEN
+  V_CONDITION:= V_CONDITION || '  OR (  ACTIONDATE >= TO_DATE(''' || V_FROM_DATE || ''', ''DD/MM/YYYY'') AND  ACTIONDATE <= TO_DATE(''' || V_TO_DATE || ''', ''DD/MM/YYYY'') )';
+ END IF;
+
+
+  V_SQL := ' SELECT nvl(A.AFACCTID,''''),  NVL(A.SECID,0), NVL(A.QTTY,0), REPORTDATE, ACTIONDATE, CASTATUS  FROM VIEW_CAQTTY A WHERE 1 = 1 ';
+  V_SQL := V_SQL || V_CONDITION;
+-- INSERT INTO wlog values(V_SQL); COMMIT;
+-- XOA TRUOC KHI INSERT
+--   DELETE FROM    CAQTTY_TEMP WHERE TELERID = P_TELERID;
+-- xoa het vi dung view_semast_inq ko truyen dc telerid vao
+    DELETE FROM    CAQTTY_TEMP ;
+
+   OPEN  V_CURSOR_VIEW_CAQTTY FOR V_SQL;
+
+      LOOP
+            FETCH  V_CURSOR_VIEW_CAQTTY INTO  V_AFACCTID, V_SECID, V_QTTY, V_REPORT_DATE, V_ACTION_DATE, V_CASTATUS;
+            EXIT  WHEN  V_CURSOR_VIEW_CAQTTY%NOTFOUND;
+               V_TOTAL_DAY := V_ACTION_DATE - V_REPORT_DATE;
+               V_BEGIN_DATE := V_REPORT_DATE;
+               IF V_TOTAL_DAY < 0 THEN
+                V_TOTAL_DAY := V_REPORT_DATE - V_ACTION_DATE ;
+                   V_BEGIN_DATE := V_ACTION_DATE;
+               END IF;
+               -- CO BAO NHIEU NGAY THI INSERT TUNG NGAY VAO
+
+              FOR i IN 0..V_TOTAL_DAY LOOP
+               V_HIST_DATE := V_BEGIN_DATE  +  i;
+               -- neu QTTY > 0 thi moi INSERT
+                   IF V_QTTY > 0 THEN
+                     INSERT INTO CAQTTY_TEMP(AFACCTID, SECID, QTTY, REPORTDATE, ACTIONDATE, CASTATUS, HISTDATE, TELERID)
+                     VALUES(V_AFACCTID, V_SECID, V_QTTY, V_REPORT_DATE, V_ACTION_DATE, V_CASTATUS, V_HIST_DATE, P_TELERID);
+                   END IF;
+               END LOOP;
+
+         END  LOOP;
+
+
+   P_ERR := 0;
+   COMMIT;
+   RETURN;
+EXCEPTION
+   WHEN OTHERS
+   THEN
+     RAISE;
+     BEGIN
+       P_ERR := -1;
+       RETURN;
+     END;
+END;
+/

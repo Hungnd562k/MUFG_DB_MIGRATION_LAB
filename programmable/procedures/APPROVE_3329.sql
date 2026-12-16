@@ -1,0 +1,70 @@
+CREATE OR REPLACE PROCEDURE APPROVE_3329(
+P_TRANID IN NUMBER,
+P_CAID IN NUMBER,
+P_RETURN OUT VARCHAR2
+)
+IS
+    V_COUNT NUMBER DEFAULT 0;
+    V_CAID VARCHAR2(20) := '';
+    V_AFACCTNO VARCHAR2(20) := '';
+    V_QUANTITY NUMBER DEFAULT 0;
+    V_AMOUNT NUMBER DEFAULT 0;
+    V_TAXAMT NUMBER DEFAULT 0;
+    V_RIGHTQTTY NUMBER DEFAULT 0;
+    V_CATYPE VARCHAR2(2) := '';
+    V_CARIGHT_SEQ VARCHAR2(20);
+    V_CASCHD_SEQ VARCHAR2(20);
+    V_BUSDATE VARCHAR2(20);
+
+    V_DUETYPE VARCHAR2(5) := '';
+    V_SECID VARCHAR2(20);
+    V_SYMBOL VARCHAR2(20);
+BEGIN
+    P_RETURN := 0;
+    SELECT COUNT(0) INTO V_COUNT  FROM CATRAN C WHERE C.TRANID = P_TRANID;
+    if(V_COUNT = 1) THEN
+        select count(0) INTO V_COUNT from catran s inner join camast cs on s.char01 = cs.vsdcaid and s.caid = cs.caid where s.tltxcd = 3329 and s.tranid = P_TRANID and s.deleted = 0 and cs.status <> 03;
+        if (V_COUNT = 1) THEN
+            P_RETURN := -440100;
+        END IF;
+        if (P_RETURN = 0) then
+            SELECT CAID,AFACCTNO,QUANTITY,AMOUNT,TAXAMT,RIGHTQTTY INTO V_CAID,V_AFACCTNO,V_QUANTITY,V_AMOUNT,V_TAXAMT,V_RIGHTQTTY FROM CATRAN WHERE TRANID = P_TRANID AND DELETED= 0;
+            select CATYPE,SECID INTO V_CATYPE,V_SECID from CAMAST s where s.caid = V_CAID ANd s.deleted = 0;
+            SELECT f_busdate INTO V_BUSDATE FROM DUAL;
+            select SYMBOL INTO V_SYMBOL from securities s where s.secid = V_SECID AND s.DELETED = 0;
+            -- xly bảng caright
+            SELECT COUNT(0) INTO V_COUNT FROM caright where caid = V_CAID and afacctno = V_AFACCTNO and deleted = 0;
+            if(V_COUNT = 1) THEN
+                UPDATE CARIGHT SET RIGHTQTTY = V_RIGHTQTTY where caid = V_CAID and afacctno = V_AFACCTNO and deleted = 0;
+            ELSIF  (V_COUNT = 0) THEN
+                SELECT caright_seq.NEXTVAL INTO V_CARIGHT_SEQ FROM DUAL;
+                INSERT INTO caright (AUTOID,CAID,AFACCTNO,SECID,SYMBOL,DETAIL,REPORTQTTY,REPRIGHTQTTY,RIGHTQTTY,RETAILAMT,EXERIGHTQTTY,EXERIGHTAMT,EXEQTTY,OUTTRFQTTY,INTRFQTTY,CRQTTY,DRQTTY,STATUS,DELETED,INTRFEXEQTTY,OUTTRFEXEQTTY)
+                VALUES(V_CARIGHT_SEQ,V_CAID,V_AFACCTNO,V_SECID,V_SYMBOL,'N',0,0,V_RIGHTQTTY,0,0,0,0,0,0,0,0,'N',0,0,0);
+            END IF;
+
+            -- xly bảng caschd
+            SELECT COUNT(0) INTO V_COUNT FROM caschd where caid = V_CAID and afacctno = V_AFACCTNO and deleted = 0;
+            if(V_COUNT = 1) THEN
+                UPDATE caschd SET QTTY = V_QUANTITY,AMT=V_AMOUNT,TAXAMT =  V_TAXAMT where caid = V_CAID and afacctno = V_AFACCTNO and deleted = 0;
+            ELSIF  (V_COUNT = 0) THEN
+                SELECT CASCHD_SEQ.NEXTVAL INTO V_CASCHD_SEQ FROM DUAL;
+                IF (V_CATYPE = '01') THEN
+                    V_DUETYPE := 'CD';
+                else
+                    V_DUETYPE := 'SD';
+                END IF;
+                INSERT INTO CASCHD (AUTOID,CAID,AFACCTNO,SECID,SYMBOL,DUETYPE,ACTIONDATE,QTTY,AMT,TAXRATE,TAXAMT,EXCQTTY,EXCAMT,EXCTAXAMT,TXDATE,TXNUM,STATUS,DELETED)
+            VALUES(V_CASCHD_SEQ,V_CAID,V_AFACCTNO,V_SECID,V_SYMBOL,V_DUETYPE,V_BUSDATE,V_QUANTITY,V_AMOUNT,0,V_TAXAMT,0,0,0,V_BUSDATE,'','N',0);
+            END IF;
+
+            UPDATE CATRAN C SET C.STATUS = 2 WHERE C.TRANID = P_TRANID;
+        end if;
+
+    END IF;
+    COMMIT;
+EXCEPTION WHEN OTHERS THEN
+    P_RETURN := -1;
+    ROLLBACK;
+    PKG_LOG.LOGMSG(' TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE  || ' SQLERRM:' ||SUBSTR(SQLERRM,1,500)) ;
+END;
+/

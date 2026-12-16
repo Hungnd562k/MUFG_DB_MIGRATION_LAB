@@ -1,0 +1,83 @@
+CREATE OR REPLACE PACKAGE                            pkg_krx_process_vsd_ca
+  IS
+--
+PROCEDURE PRC_RECEIVE_DATA_FROM_VSD;
+
+END;
+/
+
+CREATE OR REPLACE PACKAGE BODY                            pkg_krx_process_vsd_ca
+IS
+--
+
+PROCEDURE PRC_RECEIVE_DATA_FROM_VSD
+IS
+    V_COUNT NUMBER := 0;
+    V_RETURN NUMBER := 0;
+    V_VSDSTS VARCHAR2(10) := 'N';
+    v_autoid  VARCHAR(200);
+    v_strResult  VARCHAR(200);
+    v_txnum  VARCHAR(200);
+
+    V_VSDCAID VARCHAR(200);
+
+    lngErr NUMBER := 0;
+
+    --3:Xử lý thành công,  -3:xử lý thất bại
+    v_statusE  VARCHAR(200) := '2';
+    statusVSD  VARCHAR(200) := '1';
+
+    CURSOR CUR_REV_MSG IS
+   (
+       SELECT S.TXNUM, S.AUTOID, S.REFAUTOID, S.VSDREFNUM, S.MTCODE, S.TXDATE, S.TXTIME, S.TXSTATUS, S.FLD01, S.FLD02, S.FLD03,
+       S.FLD04, S.FLD05, S.FLD06, S.FLD07, S.FLD08, S.FLD09, S.FLD10, S.FLD11, S.FLD12,  S.FLD13, S.FLD14, S.FLD15
+       FROM krx_stplogin S WHERE S.TXSTATUS = '1'
+   );
+   MTCODECOREISNOTPROCESSED VARCHAR2(20) := '544';
+
+BEGIN
+
+
+    SELECT COUNT(1) INTO V_COUNT FROM SYSPARAMS WHERE UPPER(PARAMNAME) = 'CONNVSDSTS';
+    IF V_COUNT > 0 THEN
+        SELECT UPPER(PARAMVALUE) INTO V_VSDSTS FROM SYSPARAMS WHERE UPPER(PARAMNAME) = 'CONNVSDSTS';
+    END IF;
+    IF V_VSDSTS = 'N' THEN
+        RETURN;
+    END IF;
+
+    FOR ROW_MSG IN CUR_REV_MSG LOOP
+
+        -- CẦM CỐ CK
+        BEGIN
+            IF (ROW_MSG.MTCODE = '598/564')  THEN
+                V_VSDCAID := ROW_MSG.FLD07;
+                PKG_LOG.LOGMSGALL('598/564 LinhPH lay ra ROW_MSG.TXNUM: '|| ROW_MSG.TXNUM || '- V_RESULT' ||  V_RETURN ) ;
+
+                SELECT COUNT(0) INTO V_COUNT FROM CAMAST WHERE VSDCAID = V_VSDCAID;
+                /*IF V_COUNT > 0 THEN
+                    UPDATE CAMAST SET
+                ELSE
+
+                END IF;*/
+
+            END IF;
+        EXCEPTION WHEN OTHERS  THEN
+            PKG_LOG.LOGMSGALL(' TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE  || ' SQLERRM:' ||SUBSTR(SQLERRM,1,500)) ;
+        END;
+
+        --Sau khi xử lý xong điện thì update trạng thái
+         IF V_RETURN >= 0  THEN
+            UPDATE KRX_STPLOGIN S SET S.txstatus = 2 WHERE S.AUTOID = ROW_MSG.AUTOID;
+        END IF;
+    END LOOP;
+
+    COMMIT;
+
+EXCEPTION WHEN OTHERS  THEN
+    PKG_LOG.LOGMSGALL(' TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE  || ' SQLERRM:' ||SUBSTR(SQLERRM,1,500)) ;
+    COMMIT;
+END ;
+
+END;
+/

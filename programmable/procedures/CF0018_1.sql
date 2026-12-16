@@ -1,0 +1,68 @@
+CREATE OR REPLACE PROCEDURE                             cf0018_1 (
+   PV_REFCURSOR   IN OUT   PKG_REPORT.REF_CURSOR,
+   OPT            IN       VARCHAR2,
+   BRID           IN       VARCHAR2,
+   CIFNO          IN       VARCHAR2,
+   F_DATE         IN       VARCHAR2,
+   T_DATE         IN       VARCHAR2
+)
+IS
+-- ---------   ------  ------------------------------------------------------
+   V_STROPTION     VARCHAR2 (50);          -- A: ALL; B: BRANCH; S: SUB-BRANCH
+   V_STRBRID       VARCHAR2 (40);          -- USED WHEN V_NUMOPTION > 0
+   V_CIFNO         VARCHAR2 (16);
+   V_AFLEVEL       VARCHAR (2);
+   V_SECTYPE       VARCHAR (10);
+
+BEGIN
+   V_STROPTION := OPT;
+   IF (V_STROPTION <> 'A') AND (BRID <> 'ALL')
+   THEN
+      V_STRBRID := BRID;
+   ELSE
+      V_STRBRID := '%%';
+   END IF;
+   V_CIFNO := CIFNO;
+
+
+
+ -- LAY LEN TAT CA LOAI CHUNG KHOAN CHUA NIEM YET
+    OPEN PV_REFCURSOR
+    FOR
+ -- SE
+
+
+SELECT AF.AFACCTNO, AF.AFNAME FULLNAME, CF.ADDRESS, SE.SYMBOL, (SE.transfer_qtty + SE.MORTGAGE_QTTY + SE.mortgage_qtty_release ) QUANTITY, (CASE WHEN SE.TLTXCD = '2294' THEN 0 ELSE 0 END) AMOUNT,
+(CASE WHEN SE.TLTXCD = '2294' THEN 0 ELSE 0 END) ORDERPRICE, '' RATE,
+       SE.TLTXCD TLTXCD, TL.VN_TXDESC || '/' || TL.en_txdesc TXDESC, SE.TXNUM TXNUM, SE.TXDATE TXDATE, SE.TXDATE EFFECTDATE, (CASE WHEN SE.TLTXCD = '2294' THEN '' ELSE '' END) ODTYPE, F_DATE, T_DATE, 0 PHILK, 0 TAX
+            FROM AFMAST AF, ts_setran SE, CFMAST CF, TLTX TL
+            WHERE AF.AFACCTNO = SE.AFACCTNO
+            AND CF.CIFNO = AF.CIFNO
+            AND TL.TLTXCD = SE.TLTXCD
+            AND SE.STATUS IN ('A')
+            AND SE.DELETED = 0
+            AND AF.DELETED = 0
+            AND AF.CIFNO = V_CIFNO
+            AND SE.TXDATE >= TO_DATE (F_DATE, 'DD/MM/YYYY')
+            AND SE.TXDATE <= TO_DATE (T_DATE, 'DD/MM/YYYY')
+union all
+SELECT AF.AFACCTNO, AF.AFNAME FULLNAME, CF.ADDRESS, SE.SYMBOL, (SE.transfer_qtty + SE.MORTGAGE_QTTY + SE.mortgage_qtty_release ) QUANTITY, (CASE WHEN SE.TLTXCD = '2294' THEN 0 ELSE 0 END) AMOUNT,
+(CASE WHEN SE.TLTXCD = '2294' THEN 0 ELSE 0 END) ORDERPRICE, '' RATE,
+       SE.TLTXCD TLTXCD, TL.VN_TXDESC || '/' || TL.en_txdesc TXDESC, SE.TXNUM TXNUM, SE.TXDATE TXDATE, SE.TXDATE EFFECTDATE, (CASE WHEN SE.TLTXCD = '2294' THEN '' ELSE '' END) ODTYPE, F_DATE, T_DATE, 0 PHILK, 0 TAX
+            FROM AFMAST AF, ts_setran_hist SE, CFMAST CF, TLTX TL
+            WHERE AF.AFACCTNO = SE.AFACCTNO
+            AND CF.CIFNO = AF.CIFNO
+            AND TL.TLTXCD = SE.TLTXCD
+            AND SE.STATUS IN ('A')
+            AND SE.DELETED = 0
+            AND AF.DELETED = 0
+            AND AF.CIFNO = V_CIFNO
+            AND SE.TXDATE >= TO_DATE (F_DATE, 'DD/MM/YYYY')
+            AND SE.TXDATE <= TO_DATE (T_DATE, 'DD/MM/YYYY');
+
+EXCEPTION
+   WHEN OTHERS
+   THEN
+      RETURN;
+END;
+/

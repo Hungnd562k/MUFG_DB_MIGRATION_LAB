@@ -1,0 +1,454 @@
+CREATE OR REPLACE PACKAGE PKG_NOTIFICATIONS
+  IS
+
+
+PROCEDURE PROC_NOTI_INSERT
+(
+  P_APPNAME IN VARCHAR2,
+  P_MESSAGE IN VARCHAR2,
+  P_FROMTIME IN VARCHAR2,
+  P_TOTIME IN VARCHAR2 ,
+  P_CREATED_BY IN VARCHAR2,
+  P_STATUS IN VARCHAR2,
+  P_RETURN OUT NUMBER
+);
+PROCEDURE PROC_NOTI_UPDATE
+(
+  P_ID IN NUMBER,
+  P_APPNAME IN VARCHAR2,
+  P_MESSAGE IN VARCHAR2,
+  P_FROMTIME IN VARCHAR2,
+  P_TOTIME IN VARCHAR2 ,
+  P_MODIFIED_BY IN VARCHAR2,
+  P_STATUS IN VARCHAR2,
+  P_RETURN OUT NUMBER
+);
+PROCEDURE PROC_NOTI_DELETE
+(
+ P_ID IN NUMBER,
+ P_RETURN OUT NUMBER
+);
+
+PROCEDURE PROC_GET_BY_ID
+(
+ P_ID IN NUMBER,
+ P_CURSOR OUT PKG_COMMON.TCURSOR
+);
+
+PROCEDURE PROC_API_GET_ALL_NOTI
+(
+ P_CURSOR OUT PKG_COMMON.TCURSOR
+);
+
+--insert thong bao chay batch --NOTI_RUN_BATCH
+PROCEDURE PROC_NOTI_EOD_INSERT
+(
+  P_APPNAME IN VARCHAR2,
+  P_MESSAGE IN VARCHAR2,
+  P_FROMTIME IN VARCHAR2,
+  P_TOTIME IN VARCHAR2 ,
+  P_CREATED_BY IN VARCHAR2,
+  P_STATUS IN VARCHAR2,
+  P_RETURN OUT NUMBER
+);
+PROCEDURE PROC_EOD_EMAIL_NOTI_INSERT
+(
+  P_MSG_ERROR IN VARCHAR2,
+  P_BATCHNAME IN VARCHAR2,
+  P_RETURN OUT NUMBER
+);
+PROCEDURE PROC_GET_BO_USER_ACTIVE
+(
+ P_CURSOR OUT PKG_COMMON.TCURSOR
+);
+PROCEDURE PROC_SYSTEM_NOTI
+    (
+     P_CHANEL IN VARCHAR2,
+     P_ACTIVE_TYPE IN VARCHAR2,
+     P_CLIENT_ADDRESS IN VARCHAR2,
+     P_BUSDATE IN VARCHAR,
+     P_USERNAME IN VARCHAR,
+     P_CLIENT_VERSION IN VARCHAR,
+     P_ERROR_CODE OUT VARCHAR,
+     P_ERROR_MESS  OUT VARCHAR2
+ );
+
+ --insert thong bao KHÁC
+PROCEDURE PROC_NOTI_INSERT_v2
+(
+  P_APPNAME IN VARCHAR2,
+  P_MSG_TYPE IN VARCHAR2,
+  P_MESSAGE IN VARCHAR2,
+  P_FROMTIME IN VARCHAR2,
+  P_TOTIME IN VARCHAR2 ,
+  P_CREATED_BY IN VARCHAR2,
+  P_STATUS IN VARCHAR2,
+  P_RETURN OUT NUMBER
+);
+END; -- Package spec
+/
+
+CREATE OR REPLACE PACKAGE BODY PKG_NOTIFICATIONS
+IS
+
+
+PROCEDURE PROC_NOTI_INSERT
+(
+  P_APPNAME IN VARCHAR2,
+  P_MESSAGE IN VARCHAR2,
+  P_FROMTIME IN VARCHAR2,
+  P_TOTIME IN VARCHAR2 ,
+  P_CREATED_BY IN VARCHAR2,
+  P_STATUS IN VARCHAR2,
+  P_RETURN OUT NUMBER
+)
+IS
+BEGIN
+ P_RETURN := 0;
+   PKG_LOG.LOGMSG('PROC_NOTI_INSERT:' || P_FROMTIME || ',P_TOTIME:' || P_TOTIME );
+  INSERT INTO NOTI_MESSAGES (ID, APPNAME, MESSAGE,  FROMTIME, TOTIME,
+       CREATED_DATE, CREATED_BY, STATUS, DELETED)
+ VALUES (SEQ_NOTI_MESSAGE.NEXTVAL, P_APPNAME, P_MESSAGE, TO_DATE(P_FROMTIME, 'yyyy-mm-dd hh24:mi:ss'), TO_DATE(P_TOTIME, 'yyyy-mm-dd hh24:mi:ss') ,
+ SYSDATE, P_CREATED_BY, P_STATUS, 0 );
+
+ COMMIT;
+
+  EXCEPTION WHEN OTHERS THEN
+      PKG_LOG.LOGMSG(' TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE  || ' SQLERRM:' ||SUBSTR(SQLERRM,1,500)) ;
+        ROLLBACK;
+        P_RETURN := -1;
+END;
+
+
+
+PROCEDURE PROC_NOTI_UPDATE
+(
+  P_ID IN NUMBER,
+  P_APPNAME IN VARCHAR2,
+  P_MESSAGE IN VARCHAR2,
+  P_FROMTIME IN VARCHAR2,
+  P_TOTIME IN VARCHAR2 ,
+  P_MODIFIED_BY IN VARCHAR2,
+  P_STATUS IN VARCHAR2,
+  P_RETURN OUT NUMBER
+)
+IS
+BEGIN
+ P_RETURN := 0;
+
+
+     UPDATE NOTI_MESSAGES A SET A.APPNAME = P_APPNAME, A.MESSAGE = P_MESSAGE,
+     A.FROMTIME =  TO_DATE(P_FROMTIME, 'yyyy-mm-dd hh24:mi:ss'), A.TOTIME = TO_DATE(P_TOTIME, 'yyyy-mm-dd hh24:mi:ss'),
+     A.MODIFIED_BY = P_MODIFIED_BY, A.MODIFIED_DATE = SYSDATE , A.STATUS = P_STATUS
+     WHERE A.ID = P_ID;
+
+     COMMIT;
+
+
+
+  EXCEPTION WHEN  OTHERS THEN
+         PKG_LOG.LOGMSG(' TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE  || ' SQLERRM:' ||SUBSTR(SQLERRM,1,500)) ;
+        P_RETURN := -1;
+        ROLLBACK;
+END;
+
+
+
+
+
+PROCEDURE PROC_NOTI_DELETE
+(
+ P_ID IN NUMBER,
+ P_RETURN OUT NUMBER
+)
+IS
+BEGIN
+ P_RETURN := 0;
+
+ UPDATE NOTI_MESSAGES A SET A.DELETED = 1 WHERE A.ID  = P_ID;
+
+ COMMIT;
+
+   EXCEPTION WHEN  OTHERS THEN
+        PKG_LOG.LOGMSG(' TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE);
+        P_RETURN := -1;
+        ROLLBACK;
+END;
+
+
+
+PROCEDURE PROC_GET_BY_ID
+(
+ P_ID IN NUMBER,
+ P_CURSOR OUT PKG_COMMON.TCURSOR
+)
+IS
+BEGIN
+
+  OPEN P_CURSOR FOR SELECT * FROM NOTI_MESSAGES A WHERE A.ID = P_ID;
+
+   EXCEPTION WHEN  OTHERS THEN
+        PKG_LOG.LOGMSG(' TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE  || ' SQLERRM:' ||SUBSTR(SQLERRM,1,500)) ;
+
+
+END;
+
+
+PROCEDURE PROC_API_GET_ALL_NOTI
+(
+ P_CURSOR OUT PKG_COMMON.TCURSOR
+)
+IS
+BEGIN
+
+ OPEN P_CURSOR FOR SELECT  ID , MESSAGE, FROMTIME, TOTIME  FROM NOTI_MESSAGES A
+  WHERE A.DELETED = 0 AND A.APPNAME = 'WEBTRADING' AND
+  SYSDATE BETWEEN a.FROMTIME AND a.TOTIME AND  UPPER(a.STATUS) = 'ENABLE'
+   ORDER BY a.FROMTIME;
+EXCEPTION WHEN  OTHERS THEN
+    PKG_LOG.LOGMSG(' TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE  || ' SQLERRM:' ||SUBSTR(SQLERRM,1,500)) ;
+
+END;
+
+
+
+
+
+--insert thong bao chay batch --NOTI_RUN_BATCH
+PROCEDURE PROC_NOTI_EOD_INSERT
+(
+  P_APPNAME IN VARCHAR2,
+  P_MESSAGE IN VARCHAR2,
+  P_FROMTIME IN VARCHAR2,
+  P_TOTIME IN VARCHAR2 ,
+  P_CREATED_BY IN VARCHAR2,
+  P_STATUS IN VARCHAR2,
+  P_RETURN OUT NUMBER
+)
+IS
+V_COUNT NUMBER;
+BEGIN
+ P_RETURN := 0;
+   --PKG_LOG.LOGMSG('PROC_NOTI_INSERT:' || P_FROMTIME || ',P_TOTIME:' || P_TOTIME );
+   SELECT COUNT(0) INTO V_COUNT FROM NOTI_MESSAGES A WHERE TRUNC(FROMTIME) = TRUNC( TO_DATE(P_FROMTIME, 'yyyy-mm-dd hh24:mi:ss'))
+   AND MSGTYPE = 'NOTI_RUN_BATCH';
+   IF V_COUNT = 0 THEN
+         INSERT INTO NOTI_MESSAGES (ID, APPNAME, MESSAGE,  FROMTIME, TOTIME,
+         CREATED_DATE, CREATED_BY, STATUS, DELETED, MSGTYPE)
+         VALUES (SEQ_NOTI_MESSAGE.NEXTVAL, P_APPNAME, P_MESSAGE, TO_DATE(P_FROMTIME, 'yyyy-mm-dd hh24:mi:ss'), TO_DATE(P_TOTIME, 'yyyy-mm-dd hh24:mi:ss') ,
+         SYSDATE, P_CREATED_BY, P_STATUS, 0 ,
+         'NOTI_RUN_BATCH' );
+   END IF;
+
+
+ COMMIT;
+
+  EXCEPTION WHEN OTHERS THEN
+      PKG_LOG.LOGMSG(' TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE  || ' SQLERRM:' ||SUBSTR(SQLERRM,1,500)) ;
+        ROLLBACK;
+        P_RETURN := -1;
+END;
+
+
+
+PROCEDURE PROC_EOD_EMAIL_NOTI_INSERT
+(
+  P_MSG_ERROR IN VARCHAR2,
+  P_BATCHNAME IN VARCHAR2,
+  P_RETURN OUT NUMBER
+)
+IS
+V_EMAIL_TITLE VARCHAR2(200);
+V_EMAIL_CONTENT CLOB;
+V_BATCHNAME_TEXT VARCHAR2(150);
+BEGIN
+   P_RETURN := 0;
+    V_EMAIL_TITLE :=  'DSB:THÔNG BÁO XỬ LÝ CUỐI NGÀY';
+    V_BATCHNAME_TEXT := 'Kiểm tra điều kiện đóng ngày';
+    IF P_BATCHNAME = 'EOT' THEN
+      V_BATCHNAME_TEXT := 'Kết thúc phiên giao dịch';
+    ELSIF P_BATCHNAME = 'RUNCLOSEBRANCHDAY' THEN
+      V_BATCHNAME_TEXT := 'Đóng ngày chi nhánh';
+    ELSIF P_BATCHNAME = 'RUNBATCHEOD' THEN
+      V_BATCHNAME_TEXT := 'Chạy batch xử lý cuối ngày';
+    ELSIF P_BATCHNAME = 'RUNOPENBRANCHDAY' THEN
+      V_BATCHNAME_TEXT := 'Bắt đầu ngày làm việc mới';
+    END IF;
+
+    V_EMAIL_CONTENT :=
+    '
+            <!DOCTYPE html>
+        <html lang="en">
+        <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>Thông báo</title>
+            <style>
+                            body {
+                    font-family: Arial, sans-serif;
+                    background-color: #f4f4f9;
+                    margin: 0;
+                    padding: 0;
+                }
+
+                .notification {
+                    background-color: #fff;
+                    border: 1px solid #ddd;
+                    border-radius: 8px;
+                    max-width: 600px;
+                    margin: 20px auto;
+                    padding: 20px;
+                    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+                }
+
+                .notification h1 {
+                    color: #d9534f;
+                    font-size: 24px;
+                    margin-bottom: 10px;
+                }
+
+                .notification p {
+                    color: #333;
+                    font-size: 16px;
+                    line-height: 1.5;
+                }
+
+                .notification strong {
+                    color: #d9534f;
+                }
+            </style>
+        </head>
+        <body>
+            <div class="notification">
+                <h1>Thông báo xử lý</h1>
+                <p><strong>Thực hiện xử lý đóng ngày không thành công.</strong></p>
+                <p>Bước thực hiện: <strong>' || V_BATCHNAME_TEXT|| '</strong></p>
+                <p><strong>Thông báo lỗi:</strong>'||
+                 CASE WHEN LENGTH(TRIM(P_MSG_ERROR)) > 0
+                 THEN P_MSG_ERROR
+                 ELSE  'Có lỗi xảy ra, vui lòng kiểm tra log ứng dụng'
+                 END
+                 || ' </p>
+                <p>Vui lòng đăng nhập chương trình để đóng ngày manual.</p>
+            </div>
+        </body>
+        </html>
+    ';
+     FOR VC IN  (
+      SELECT * FROM TLPROFILES A WHERE A.TLTYPE IN ('MAKER', 'CHECKER', 'IT_OPS' )
+      AND A.ACTIVE_DIRECTORY_NAME IS NOT NULL AND A.TLSTATUS  = 'A' AND A.DELETED = 0
+     )
+    LOOP
+
+      INSERT INTO TS_EMAIL_CUSTOMER (ID, TRANID, CIFNO, SEACCTID, EMAIL, DATECREATE, TRADE_TYPE, MSGCONTENT, STATUS, SENDLOG, TITLE)
+      VALUES(SEQ_EMAIL_CUSTOMER.NEXTVAL, 0, '' , NULL, NVL( vc.ACTIVE_DIRECTORY_EMAIL,vc.ACTIVE_DIRECTORY_NAME), SYSDATE, 'NOTI_RUN_BATCH',V_EMAIL_CONTENT, 'N' ,NULL, V_EMAIL_TITLE) ;
+
+
+    END LOOP;
+
+
+
+   EXCEPTION WHEN OTHERS THEN
+      PKG_LOG.LOGMSG(' TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE  || ' SQLERRM:' ||SUBSTR(SQLERRM,1,500)) ;
+      P_RETURN := -1;
+END;
+
+
+PROCEDURE PROC_GET_BO_USER_ACTIVE
+(
+ P_CURSOR OUT PKG_COMMON.TCURSOR
+)
+IS
+BEGIN
+--LẤY CAC USER ACTIVE > 2 PHUT
+  OPEN P_CURSOR FOR SELECT A.USERNAME FROM USER_ACTIVITES A WHERE
+   ( (SYSDATE - ACTIVE_TIME ) * 24 * 60 ) > 2;
+ EXCEPTION WHEN OTHERS THEN
+      PKG_LOG.LOGMSG(' TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE  || ' SQLERRM:' ||SUBSTR(SQLERRM,1,500)) ;
+END;
+
+
+
+
+PROCEDURE PROC_SYSTEM_NOTI
+    (
+     P_CHANEL IN VARCHAR2,
+     P_ACTIVE_TYPE IN VARCHAR2,
+     P_CLIENT_ADDRESS IN VARCHAR2,
+     P_BUSDATE IN VARCHAR,
+     P_USERNAME IN VARCHAR,
+     P_CLIENT_VERSION IN VARCHAR,
+     P_ERROR_CODE OUT VARCHAR,
+     P_ERROR_MESS  OUT VARCHAR2
+ )
+    IS
+
+      V_COUNT NUMBER := 0;
+      V_RETURN NUMBER;
+   BEGIN
+        P_ERROR_CODE := 0;
+
+        PKG_USER_ACTIVITIES.PROC_INSERT_LOG
+        (
+         P_CHANEL,
+         P_USERNAME,
+         P_ACTIVE_TYPE,
+         P_CLIENT_ADDRESS,
+         '',
+         V_RETURN
+        );
+
+        IF LENGTH(P_BUSDATE) > 0 THEN
+           IF TO_DATE(P_BUSDATE, 'dd/MM/yyyy') <> F_BUSDATE   THEN
+             P_ERROR_CODE := -1;
+             P_ERROR_MESS := 'Ngày hệ thống không khớp với ngày trên server, vui lòng thoát và tắt ứng dụng sau đó đăng nhập lại!';
+             RETURN;
+             END IF;
+        END IF;
+
+   EXCEPTION
+       WHEN OTHERS THEN
+       P_ERROR_CODE := -1;
+       PKG_LOG.LOGMSG(' TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE  || ' SQLERRM:' ||SUBSTR(SQLERRM,1,500));
+
+   END;
+
+
+
+--insert thong bao KHÁC
+PROCEDURE PROC_NOTI_INSERT_v2
+(
+  P_APPNAME IN VARCHAR2,
+  P_MSG_TYPE IN VARCHAR2,
+  P_MESSAGE IN VARCHAR2,
+  P_FROMTIME IN VARCHAR2,
+  P_TOTIME IN VARCHAR2 ,
+  P_CREATED_BY IN VARCHAR2,
+  P_STATUS IN VARCHAR2,
+  P_RETURN OUT NUMBER
+)
+IS
+V_COUNT NUMBER;
+BEGIN
+ P_RETURN := 0;
+
+
+         INSERT INTO NOTI_MESSAGES (ID, APPNAME, MESSAGE,  FROMTIME, TOTIME,
+         CREATED_DATE, CREATED_BY, STATUS, DELETED, MSGTYPE)
+         VALUES (SEQ_NOTI_MESSAGE.NEXTVAL, P_APPNAME, P_MESSAGE, TO_DATE(P_FROMTIME, 'yyyy-mm-dd hh24:mi:ss'), TO_DATE(P_TOTIME, 'yyyy-mm-dd hh24:mi:ss') ,
+         SYSDATE, P_CREATED_BY, P_STATUS, 0 ,
+         P_MSG_TYPE );
+
+
+
+ COMMIT;
+
+  EXCEPTION WHEN OTHERS THEN
+      PKG_LOG.LOGMSG(' TRACE:' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE  || ' SQLERRM:' ||SUBSTR(SQLERRM,1,500)) ;
+        ROLLBACK;
+        P_RETURN := -1;
+END;
+
+
+END;
+/

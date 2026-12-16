@@ -1,0 +1,18 @@
+CREATE OR REPLACE PACKAGE                                                                                     PKG_DEPLOYMENT_SEARCH AS
+  PROCEDURE PROC_DEPLOY(p_env IN VARCHAR2 DEFAULT '');
+END PKG_DEPLOYMENT_SEARCH;
+/
+
+CREATE OR REPLACE PACKAGE BODY PKG_DEPLOYMENT_SEARCH AS
+  PROCEDURE PROC_DEPLOY(p_env IN VARCHAR2 DEFAULT '') IS
+  BEGIN
+
+
+
+    PKG_LOG.LOGMSG(' pkg_deployment_search_ext.PROC_DEPLOY');
+    EXCEPTION WHEN OTHERS THEN
+    PKG_LOG.LOGMSG(' pkg_deployment_search_ext.PROC_DEPLOY :' ||  SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE ,0,500) || ' CODE:'    ||SQLCODE) ;
+    RAISE;
+  END PROC_DEPLOY;
+END pkg_deployment_search;
+/
