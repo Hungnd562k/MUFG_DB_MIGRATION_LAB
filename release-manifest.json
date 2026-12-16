@@ -1,7 +1,7 @@
 {
-  "appVersion": "4.1230.1",
+  "appVersion": "4.1231.0",
   "minDbVersion": null,
-  "releaseNotes": "Baseline metadata schema MUFG_DSB (sequences, tables, indexes, views, types, functions, procedures, packages, triggers)",
-  "createdAt": "2026-12-16T23:45:00+07:00",
+  "releaseNotes": "Sua PKG_CFMAST, them thu tuc",
+  "createdAt": "2026-12-17T23:45:00+07:00",
   "gitBranch": "main"
 }
