@@ -1,6 +1,6 @@
 {
-  "appVersion": "4.1217.0",
-  "minDbVersion": null,
+  "appVersion": "4.1231.1",
+  "minDbVersion": "4.1231.0",
   "releaseNotes": "Seeding data cho bang allcode, gatebank_keys",
   "createdAt": "2026-12-17T11:30:00+07:00",
   "gitBranch": "main"
