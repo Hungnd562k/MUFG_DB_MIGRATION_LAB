@@ -1,0 +1,8 @@
+{
+  "targetSchema": "MUFG_VSD_GATEWAY",
+  "appVersion": "1.0.0",
+  "minDbVersion": null,
+  "releaseNotes": "Khoi tao cau truc schema MUFG_VSD_GATEWAY",
+  "createdAt": "2026-12-17T15:55:00+07:00",
+  "gitBranch": "main"
+}

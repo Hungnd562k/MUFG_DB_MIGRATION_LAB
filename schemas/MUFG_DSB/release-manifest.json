@@ -1,4 +1,5 @@
 {
+  "targetSchema": "MUFG_DSB",
   "appVersion": "4.1231.1",
   "minDbVersion": "4.1231.0",
   "releaseNotes": "Seeding data cho bang allcode, gatebank_keys",
