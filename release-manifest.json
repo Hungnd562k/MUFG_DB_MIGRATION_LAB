@@ -1,7 +1,7 @@
 {
-  "appVersion": "4.1231.0",
+  "appVersion": "4.1217.0",
   "minDbVersion": null,
-  "releaseNotes": "Sua PKG_CFMAST, them thu tuc",
-  "createdAt": "2026-12-17T23:45:00+07:00",
+  "releaseNotes": "Seeding data cho bang allcode, gatebank_keys",
+  "createdAt": "2026-12-17T11:30:00+07:00",
   "gitBranch": "main"
 }
